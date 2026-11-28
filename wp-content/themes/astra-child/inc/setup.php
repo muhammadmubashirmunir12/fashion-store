@@ -13,12 +13,17 @@ defined( 'ABSPATH' ) || exit;
 function gj_register_setup() {
 	add_action( 'after_setup_theme', 'gj_setup_theme', 11 );
 	add_filter( 'body_class', 'gj_body_class' );
+	add_action( 'admin_notices', 'gj_notice_missing_business_facts' );
+	add_action( 'send_headers', 'gj_send_security_headers' );
+	add_filter( 'the_generator', 'gj_hide_generator' );
 }
 
 /**
  * Declare theme supports after Astra has registered its own.
  */
 function gj_setup_theme() {
+	remove_action( 'wp_head', 'wp_generator' );
+
 	load_child_theme_textdomain( GJ_TEXT_DOMAIN, GJ_THEME_DIR . '/languages' );
 
 	add_theme_support( 'title-tag' );
@@ -62,4 +67,74 @@ function gj_setup_theme() {
 function gj_body_class( $classes ) {
 	$classes[] = 'gj-store';
 	return $classes;
+}
+
+/**
+ * Ask an administrator to fill business facts that are still unknown.
+ */
+function gj_notice_missing_business_facts() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+
+	$paths   = array(
+		'business.legal_name',
+		'business.email',
+		'business.phone',
+		'business.address',
+		'business.city',
+		'business.country',
+	);
+	$missing = array();
+
+	foreach ( $paths as $path ) {
+		$value = gj_config( $path, '' );
+		if ( ! is_string( $value ) || '' === trim( $value ) ) {
+			$missing[] = $path;
+		}
+	}
+
+	$whatsapp = '';
+	if ( '' === gj_whatsapp_number() ) {
+		$whatsapp = __( 'The WhatsApp number is saved in Fashion Store Checkout settings.', 'garments-jewellery' );
+	}
+
+	if ( array() === $missing && '' === $whatsapp ) {
+		return;
+	}
+
+	$message = '';
+	if ( array() !== $missing ) {
+		$message = sprintf(
+			/* translators: %s: comma-separated configuration paths. */
+			__( 'Garments & Jewellery still needs business facts before launch: %s. Add only facts supplied by the business in inc/config.php.', 'garments-jewellery' ),
+			implode( ', ', $missing )
+		);
+	}
+	if ( '' !== $whatsapp ) {
+		$message = trim( $message . ' ' . $whatsapp );
+	}
+
+	echo '<div class="notice notice-warning"><p>' . esc_html( $message ) . '</p></div>';
+}
+
+/**
+ * Small response headers that do not depend on a paid security plugin.
+ */
+function gj_send_security_headers() {
+	if ( headers_sent() ) {
+		return;
+	}
+
+	header( 'X-Content-Type-Options: nosniff' );
+	header( 'Referrer-Policy: strict-origin-when-cross-origin' );
+}
+
+/**
+ * Hide the WordPress version tag.
+ *
+ * @return string
+ */
+function gj_hide_generator() {
+	return '';
 }

@@ -32,6 +32,28 @@ if ( ! function_exists( 'apply_filters' ) ) {
 	}
 }
 
+if ( ! function_exists( 'add_action' ) ) {
+	/**
+	 * Stand-in so modules can register hooks outside WordPress.
+	 *
+	 * @return bool
+	 */
+	function add_action() {
+		return true;
+	}
+}
+
+if ( ! function_exists( 'add_filter' ) ) {
+	/**
+	 * Stand-in so modules can register hooks outside WordPress.
+	 *
+	 * @return bool
+	 */
+	function add_filter() {
+		return true;
+	}
+}
+
 define( 'ABSPATH', $root . '/' );
 define( 'GJ_THEME_VERSION', '1.0.0' );
 define( 'GJ_THEME_DIR', $theme );
@@ -55,6 +77,20 @@ foreach ( array( 'gj_register_setup();', 'gj_register_assets();', 'gj_register_t
 }
 
 gj_check( 'Garments & Jewellery' === gj_config( 'brand.name' ), 'Brand name was not loaded from config.' );
+gj_check( 'PKR' === gj_config( 'store.currency' ), 'Store currency must be PKR.' );
+gj_check( 'cod' === gj_config( 'store.payment_gateway' ), 'Store payment gateway must be cash on delivery.' );
+gj_check( '' === gj_config( 'business.email', 'missing' ), 'Business email must stay empty until the business provides it.' );
+gj_check( '' === gj_config( 'business.phone', 'missing' ), 'Business phone must stay empty until the business provides it.' );
+gj_check( '' === gj_config( 'business.address', 'missing' ), 'Business address must stay empty until the business provides it.' );
+gj_check( '' === gj_config( 'whatsapp.number', 'missing' ), 'Theme WhatsApp number must stay empty. Fashion Store Checkout stores the live number.' );
+gj_check( '' === gj_whatsapp_number(), 'WhatsApp number must stay empty until Fashion Store Checkout stores one.' );
+gj_check( is_readable( $theme . '/modules/storefront/templates/front-page.php' ), 'Storefront front page is missing.' );
+
+foreach ( array( 'catalog', 'checkout', 'whatsapp' ) as $gj_frozen_module ) {
+	$gj_frozen_source = file_get_contents( $theme . '/modules/' . $gj_frozen_module . '/module.php' );
+	gj_check( false === strpos( $gj_frozen_source, 'add_action' ), $gj_frozen_module . ' module must stay a no-op.' );
+	gj_check( false === strpos( $gj_frozen_source, 'add_filter' ), $gj_frozen_module . ' module must stay a no-op.' );
+}
 gj_check( '' === gj_whatsapp_url(), 'An empty WhatsApp number must hide the link.' );
 gj_check(
 	'https://wa.me/923001112233?text=Hi%20there' === gj_build_whatsapp_url( '+92 300 1112233', 'Hi there' ),
@@ -137,6 +173,8 @@ $php_files = array();
 $lint_roots = array(
 	$theme,
 	$root . '/tools',
+	$root . '/wp-content/plugins/fs-checkout',
+	$root . '/wp-content/plugins/fashion-store-catalogue',
 );
 foreach ( $lint_roots as $lint_root ) {
 	$lint_files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $lint_root, FilesystemIterator::SKIP_DOTS ) );

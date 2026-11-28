@@ -1,0 +1,14 @@
+.fs-admin .fs-zones input,
+.fs-admin .fs-zones select {
+    width: 100%;
+    max-width: 100%;
+}
+
+.fs-admin .fs-zones th:nth-child(4),
+.fs-admin .fs-zones td:nth-child(4) {
+    width: 8rem;
+}
+
+.fs-admin .fs-zones td {
+    vertical-align: middle;
+}

@@ -218,17 +218,61 @@ function gj_build_whatsapp_url( $number, $message = '' ) {
 }
 
 /**
- * WhatsApp URL from configuration.
+ * Business WhatsApp number.
+ *
+ * Fashion Store Checkout is the only stored number while that plugin is
+ * active. inc/config.php is used only when the plugin is not loaded, and
+ * that value stays empty until a person supplies it.
+ *
+ * @return string
+ */
+function gj_whatsapp_number() {
+	if ( class_exists( 'FS_Checkout_Plugin' ) && is_callable( array( 'FS_Checkout_Plugin', 'settings' ) ) ) {
+		$settings = FS_Checkout_Plugin::settings();
+		if ( is_array( $settings ) && isset( $settings['whatsapp_number'] ) ) {
+			return trim( (string) $settings['whatsapp_number'] );
+		}
+
+		return '';
+	}
+
+	return trim( (string) gj_config( 'whatsapp.number', '' ) );
+}
+
+/**
+ * Default prefill sentence.
+ *
+ * The checkout plugin intro wins when the plugin is active so order links
+ * and public links do not keep two sentences.
+ *
+ * @return string
+ */
+function gj_whatsapp_default_message() {
+	if ( class_exists( 'FS_Checkout_Plugin' ) && is_callable( array( 'FS_Checkout_Plugin', 'settings' ) ) ) {
+		$settings = FS_Checkout_Plugin::settings();
+		if ( is_array( $settings ) && isset( $settings['whatsapp_intro'] ) ) {
+			$intro = trim( (string) $settings['whatsapp_intro'] );
+			if ( '' !== $intro ) {
+				return $intro;
+			}
+		}
+	}
+
+	return (string) gj_config( 'whatsapp.default_message', '' );
+}
+
+/**
+ * WhatsApp URL from the checkout plugin number.
  *
  * @param string $message Optional message. The configured default is used when this is empty.
  * @return string
  */
 function gj_whatsapp_url( $message = '' ) {
 	if ( '' === (string) $message ) {
-		$message = (string) gj_config( 'whatsapp.default_message', '' );
+		$message = gj_whatsapp_default_message();
 	}
 
-	return gj_build_whatsapp_url( (string) gj_config( 'whatsapp.number', '' ), $message );
+	return gj_build_whatsapp_url( gj_whatsapp_number(), $message );
 }
 
 /**

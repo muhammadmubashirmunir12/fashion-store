@@ -1,0 +1,28 @@
+.fs-catalogue-filters {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+	gap: 1rem 1.25rem;
+	margin: 0 0 1.5rem;
+	padding: 1rem;
+	border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.fs-catalogue-filters .widget {
+	margin: 0;
+}
+
+.fs-catalogue-filters .widget-title,
+.fs-catalogue-filters .widgettitle {
+	margin: 0 0 0.5rem;
+	font-size: 0.95rem;
+}
+
+.fs-catalogue-filters .widget_price_filter,
+.fs-catalogue-filters .widget_layered_nav_filters {
+	grid-column: 1 / -1;
+}
+
+.fs-catalogue-filters ul {
+	margin: 0;
+	padding-left: 1.1rem;
+}

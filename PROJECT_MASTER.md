@@ -71,12 +71,14 @@ Humans edit `inc/config.php`. Modules read it. Agents do not add keys there duri
 | --- | --- |
 | `brand.name`, `brand.tagline` | Store title and line |
 | `colors.*` | `#rgb` or `#rrggbb` palette |
-| `whatsapp.number` | Digits and country code, no plus. Empty hides links |
+| `whatsapp.number` | Kept empty. The live number is Fashion Store Checkout `whatsapp_number` |
 | `whatsapp.default_message`, `whatsapp.product_message` | Prefill copy |
-| `business.*` | Legal name, email, phone, address, city, country, hours |
-| `store.cod_description`, `store.shipping_note` | Checkout copy |
+| `business.*` | Legal name, email, phone, address, city, country, hours. Empty until the business supplies them |
+| `store.currency` | `PKR` |
+| `store.payment_gateway` | `cod` |
+| `store.cod_description`, `store.shipping_note` | Checkout copy. The shipping note stays empty until delivery terms are known |
 
-Currency, tax, and shipping zones stay in WooCommerce. `gj_public_config()` is the whitelist safe to print or pass to JavaScript. Do not call `gj_config()` from a `gj_config` filter.
+`store.currency` and `store.payment_gateway` are the project record. The catalogue installer and `fs-checkout` apply PKR and Cash on Delivery inside WooCommerce. Tax rates and delivery prices stay in WooCommerce and stay unset until the business provides them. `gj_public_config()` is the whitelist safe to print or pass to JavaScript. Do not call `gj_config()` from a `gj_config` filter. An administrator notice lists business fields that are still empty.
 
 The palette in CSS is:
 
@@ -100,6 +102,7 @@ File ownership and the conflict rule are in `AGENTS.md`. Task acceptance is in `
 - Colours that are not hex are dropped before they reach CSS.
 - WhatsApp and product URLs accept only `http` and `https`.
 - `inc/config.php` holds public business facts. It must not hold database passwords, API secrets, or payment keys.
+- Responses from the theme send `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`.
 - On the host, keep `DISALLOW_FILE_EDIT` in `wp-config.php` and use unique salts. Those lines stay on the server.
 
 ## Decisions
@@ -112,7 +115,7 @@ File ownership and the conflict rule are in `AGENTS.md`. Task acceptance is in `
 | Reserved hook priorities | Two agents can attach to the same WooCommerce hook without editing each other |
 | Template router | Overrides stay in the owning module instead of a shared `woocommerce/` folder |
 | Empty WhatsApp number | The skeleton does not publish a link to a real phone |
-| Placeholder email `hello@example.com` | Replaced before launch. No customer data |
+| Empty business fields | Email, phone, address, hours, and WhatsApp number are blank until the business provides them |
 | Manual deploy | Matches the free-hosting limit and the no-auto-deploy rule |
 
 These choices are reversible: the loader, router, and config are plain PHP in files the architect owns.
@@ -124,7 +127,7 @@ The shop is launch-ready when all of the following are true:
 - Child theme is active, Astra remains installed, and `php tools/check-theme.php` passes.
 - Shop, category, product, cart, and checkout work on a phone-width viewport and on a desktop viewport.
 - Cash on Delivery is available. No card gateway is required.
-- WhatsApp buttons appear only after `whatsapp.number` is set, and a product button includes the product name and URL.
+- WhatsApp buttons appear only after the Fashion Store Checkout number is saved. A product button includes the product name and price. Theme `whatsapp.number` stays empty.
 - About, Contact, Shipping, Returns, and Privacy exist and use the business config.
 - Permalinks are "Post name". HTTPS is on. The uploaded tree contains no `.git` directory and no `wp-config.php`.
 
@@ -135,7 +138,7 @@ These trees were started in parallel and are now reserved. The catalogue, checko
 | Tree | Owner | Launch note |
 | --- | --- | --- |
 | `wp-content/themes/astra-child/modules/storefront/` | storefront | Homepage. A second child theme named `fashion-store` must not be recreated |
-| `catalogue/fashion-store-catalogue/` | catalog | Not inside `wp-content/plugins/`, so WordPress will not load it until it is moved |
+| `wp-content/plugins/fashion-store-catalogue/` | catalog | WordPress loads this plugin from `wp-content/plugins` |
 | `wp-content/plugins/fs-checkout/` | checkout | COD, Pakistan shipping, privacy note, and WhatsApp links |
 | `DEPLOYMENT_GUIDE.md`, `TEST_PLAN.md`, `RELEASE_CHECKLIST.md` | release | Host limits and the current no-go recommendation |
 

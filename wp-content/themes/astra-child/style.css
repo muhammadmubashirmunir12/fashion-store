@@ -1,6 +1,5 @@
 /*
 Theme Name: Garments & Jewellery
-Theme URI: https://github.com/
 Description: Astra child theme for a garments and jewellery shop. WooCommerce remains the store engine. Brand values live in inc/config.php.
 Author: Garments & Jewellery
 Template: astra
@@ -8,6 +7,7 @@ Version: 1.0.0
 Requires at least: 6.2
 Tested up to: 6.7
 Requires PHP: 7.4
+Requires Plugins: woocommerce
 License: GNU General Public License v2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: garments-jewellery

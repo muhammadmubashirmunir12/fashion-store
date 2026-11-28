@@ -24,6 +24,12 @@ wp-admin/
 wp-includes/
 wp-*.php
 xmlrpc.php
+wp-content/plugins/*
+!wp-content/plugins/fs-checkout/
+!wp-content/plugins/fs-checkout/**
+!wp-content/plugins/fashion-store-catalogue/
+!wp-content/plugins/fashion-store-catalogue/**
+wp-content/themes/astra/
 
 # Dependencies and packages
 node_modules/

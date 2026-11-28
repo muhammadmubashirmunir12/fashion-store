@@ -2,7 +2,7 @@
 
 Astra child theme and agent contracts for a WooCommerce shop. WordPress, Astra, and WooCommerce stay on the host.
 
-Shared brand config, the module loader, the homepage, and content pages live in `wp-content/themes/astra-child/`. Catalogue work is in `catalogue/fashion-store-catalogue/`. Checkout and WhatsApp work are in `wp-content/plugins/fs-checkout/`. Ownership rules are in `AGENTS.md`. Do not start a second copy of those features.
+Shared brand config, the module loader, the homepage, and content pages live in `wp-content/themes/astra-child/`. Catalogue work is in `wp-content/plugins/fashion-store-catalogue/`. Checkout and WhatsApp work are in `wp-content/plugins/fs-checkout/`. Ownership rules are in `AGENTS.md`. Do not start a second copy of those features.
 
 | Document | Use it for |
 | --- | --- |

@@ -1,0 +1,247 @@
+# Product management
+
+This catalogue uses WooCommerce itself: product categories, global attributes, the built-in product editor, and the built-in product CSV importer. It does not add a page builder, a filter plugin, or a connection to an outside service.
+
+Copy the folder `fashion-store-catalogue` into `wp-content/plugins/`, then activate **Fashion Store Catalogue** in WordPress. WooCommerce must already be active. Open **WooCommerce → Catalogue** and confirm every category says Ready.
+
+The plugin creates the category tree, the Size, Colour, and Material attributes, and the store defaults below. It does not create products. Prices, stock figures, and descriptions in the sample file are demonstration data. Leave those rows as drafts, and delete them before the shop is used as a live catalogue.
+
+## What the first setup changes
+
+The first setup writes these WooCommerce settings. A later repair of categories and attributes leaves the settings as you last saved them.
+
+| Setting | Value |
+| --- | --- |
+| Currency | PKR, with the symbol WooCommerce uses for the Pakistani rupee |
+| Currency position | Left, with a space |
+| Thousands separator | Comma |
+| Decimal separator | Point |
+| Decimals | 2 |
+| Stock management | On |
+| Hide out of stock | Off, so the shop can still show an out-of-stock product |
+| Stock display | Show a stock message when the quantity is at or below the low-stock threshold |
+| Low-stock threshold | 2 |
+| Low-stock and out-of-stock email | On, to the WooCommerce stock recipient |
+| Weight and dimensions | kg and cm |
+| Reviews | On |
+| Default shop sort | Menu order, which is the Position column in the CSV |
+
+Change any of these later under **WooCommerce → Settings**. Currency is on the General tab. Stock is on the Products → Inventory tab.
+
+**WooCommerce → Catalogue** has a restore button. It puts back the currency and stock values that were saved before the first catalogue setup. Categories and attributes stay.
+
+## Categories
+
+```text
+Garments
+    Men's Clothing
+    Women's Clothing
+    Kids' Clothing
+    Unstitched Clothing
+    Ready-to-Wear
+Jewellery
+    Earrings
+    Rings
+    Necklaces
+    Bracelets
+    Bangles
+    Jewellery Sets
+```
+
+Put a product in the child category that matches it. A product can sit in more than one child category. An unstitched women's suit length belongs in both **Unstitched Clothing** and **Women's Clothing**.
+
+In the product editor, choose the child category. WooCommerce then counts the product in the parent as well. You do not also have to tick Garments or Jewellery unless you want the product filed only at the parent.
+
+## Attributes
+
+Three global attributes apply to both garments and jewellery:
+
+| Attribute | Used for | Examples |
+| --- | --- | --- |
+| Size | Garment sizes, children's ages, unstitched lengths, ring sizes, and bangle sizes | S, M, 5-6 Years, 3 Metre, 14, 2.6, 2.10 |
+| Colour | The colour choice shown on the product and in filters | Navy, Maroon, Gold, Rose Gold |
+| Material | Fabric or jewellery material | Lawn, Cotton, Kundan, Sterling Silver |
+
+The full term lists are in `includes/data-attributes.php`. Add a missing colour or fabric under **Products → Attributes**. Open the attribute, choose **Configure terms**, and add the term. Use the same spelling in the CSV and in the editor. `2.10` is a bangle size, so keep that cell as text if you edit the CSV in a spreadsheet.
+
+The shop filter lists only terms that are assigned to products in the current view. The long size list in admin does not all appear on the shop at once.
+
+## Simple products
+
+Use a simple product when the customer buys one version: one size, one colour, and one material.
+
+1. Open **Products → Add new**.
+2. Enter the product name and the two descriptions.
+3. Set the regular price in rupees. Leave the currency symbol out of the price box. WooCommerce formats it as PKR.
+4. Tick **Manage stock**, enter the quantity, and set the low-stock threshold when this product should warn you earlier than the store default of 2.
+5. In **Attributes**, add Size, Colour, and Material. Select **Used for variations** only on a variable product. On a simple product, tick **Visible on the product page** and choose one term each.
+6. Choose the category.
+7. Add images as described below.
+8. Publish when the listing is a real product you are ready to sell.
+
+## Variable products
+
+Use a variable product when the customer must choose a size, a colour, or both. Give every variation its own SKU, price, and stock quantity.
+
+1. Set the product type to **Variable product**.
+2. Add Size, Colour, and Material.
+3. Tick **Used for variations** on Size and on Colour when those values change between variations.
+4. Leave **Used for variations** unticked on Material when every variation uses the same material. Tick **Visible on the product page** so the material still shows and can be filtered.
+5. On the **Variations** tab, create a variation for each combination you actually sell. You do not have to create a variation for every possible combination.
+6. Open each variation and enter its SKU, regular price, sale price if it has one, and stock quantity.
+7. Choose the default size and colour the product page should pre-select.
+
+The built-in CSV importer marks every attribute on a variable row as used for variations. After you import a variable product, open **Attributes** and untick **Used for variations** on Material when the material is the same for every variation. Leave the material term selected so filters can still find the product.
+
+## Sale prices
+
+Enter the normal selling price in **Regular price** and the discounted price in **Sale price**. The sale price has to be lower than the regular price. WooCommerce shows the regular price with a line through it and adds the sale badge.
+
+Leave the sale schedule empty when the discount should start as soon as the product is published. To run a scheduled sale, set **Sale price dates** in the editor, or fill `Date sale price starts` and `Date sale price ends` in the CSV as `YYYY-MM-DD`. The start date uses the beginning of that day. The end date uses the end of that day. Dates use the store timezone from **Settings → General**.
+
+A variable product stores the sale price on each variation, not on the parent.
+
+## Stock
+
+Stock is tracked per simple product and per variation. The parent of a variable product does not hold a shared quantity in this catalogue.
+
+- Quantity above the low-stock threshold: in stock. The shop does not show the count.
+- Quantity at or below the threshold: in stock, and WooCommerce shows the low-stock message. The store also sends the low-stock email when that notification is on.
+- Quantity 0 and backorders not allowed: out of stock. The product can stay visible because **Hide out of stock items** is off.
+- Quantity 0 and backorders set to **Allow, but notify customer**: the customer can order it and sees that it is on backorder.
+
+After an order, WooCommerce reduces the stock. When the quantity reaches 0 and backorders are off, the product becomes out of stock on its own.
+
+## Images and galleries
+
+Add pictures in the product editor, or import them with the CSV.
+
+In the editor, set **Product image** to the main photo. Add the other photos under **Product gallery**. The catalogue turns on WooCommerce's zoom, lightbox, and gallery slider. The active theme has to support those features for the slider to show. WooCommerce's own Storefront theme does.
+
+In the CSV, put image addresses in the `Images` column, separated by commas. The first image becomes the product image. The rest become the gallery. WooCommerce can download a public image address into the Media Library, or you can enter the file name of an image that is already in the Media Library:
+
+```text
+kurta-front.jpg, kurta-back.jpg, kurta-detail.jpg
+```
+
+The sample file leaves `Images` empty on purpose. It does not attach photographs. Add your own photos to a real product before you publish it. The importer does not set image alt text. Add alt text in the Media Library after import.
+
+## Search, filters, and related products
+
+On the shop page and on category pages the catalogue prints WooCommerce's own widgets:
+
+- Product search
+- Size, Colour, and Material filters
+- Price filter
+- Active filters, with a link to remove each one
+
+Search looks through published products, including SKU. Filters use the global attributes. A draft product does not appear in search or in filters.
+
+You can hide these blocks under **WooCommerce → Catalogue** if the theme already prints the same widgets.
+
+Attribute archives are on. A Size, Colour, or Material term can have its own archive page once a published product uses that term.
+
+Related products are WooCommerce's own related-products block. It shows up to four published products that share a category or a tag with the product being viewed. A shared tag links products across categories, so keep tags specific. Upsells are the products you choose on the product page under **Linked Products**. Cross-sells are the products WooCommerce shows in the cart. Put SKUs in the CSV `Upsells` and `Cross-sells` columns, separated by commas. Those links point at simple or variable parent products, not at variations.
+
+## CSV import
+
+Two files live in the plugin `import` folder:
+
+| File | What it is |
+| --- | --- |
+| `woocommerce-product-import-template.csv` | Column headings only. Copy it and add real products. |
+| `sample-products-DEMONSTRATION.csv` | 19 demonstration rows for a staging test. 8 simple products, 3 variable products, and 8 variations. |
+
+Save CSVs as UTF-8. The column names match the built-in importer. Keep them. On the mapping screen, leave a column as **Do not import** when you do not want that update. A blank cell in a column you do import can clear the stored value.
+
+### Columns you will fill
+
+| Column | How to fill it |
+| --- | --- |
+| Type | `simple`, `variable`, or `variation` |
+| SKU | Unique code. Leave the `DEMO-` prefix for sample rows only. |
+| Name | Product name. A variation needs its own name. |
+| Published | `1` published, `0` private, `-1` draft, `2` pending review. New real products can stay `-1` until you have checked them. |
+| Visibility in catalog | `visible`, `catalog`, `search`, or `hidden` |
+| Short description, Description | Your own text |
+| Date sale price starts, Date sale price ends | `YYYY-MM-DD`, or blank |
+| In stock? | `1` or `0` |
+| Stock | Quantity. A number turns stock management on for that row. Leave the variable parent blank. |
+| Low stock amount | Blank uses the store threshold of 2. |
+| Backorders allowed? | `0`, `1`, or `notify` |
+| Sale price, Regular price | Numbers only, in rupees. No `Rs` and no comma. Use `1000` or `1000.00`. |
+| Categories | `Garments > Men's Clothing`. Separate extra categories with a comma. |
+| Tags | Comma-separated. Leave blank when you only want related products to use categories. |
+| Images | Comma-separated file names or public image addresses. First image is the main image. |
+| Parent | On a variation, the parent SKU. |
+| Upsells, Cross-sells | SKUs of other parent products, separated by commas. |
+| Position | Menu order. Lower numbers sort first when the shop sorts by menu order. |
+| Attribute 1 name | `Size` |
+| Attribute 1 value(s) | One value, or several separated by commas, on the parent. One value on a variation. |
+| Attribute 1 visible | `1` to show it on the product page |
+| Attribute 1 global | `1` because Size, Colour, and Material are global attributes |
+| Attribute 1 default | The pre-selected value on a variable parent |
+| Attribute 2 | Colour, with the same five columns |
+| Attribute 3 | Material, with the same five columns |
+| meta:fs_catalogue_data | Leave blank on a real product. The sample rows use `demonstration`. |
+
+The template also includes stock status, reviews, weight, dimensions, tax, shipping class, grouped products, and external-product columns. Leave them blank until you need them. Tax class blank means the standard tax class. This catalogue does not create tax rates. Add Pakistan sales tax, when you charge it, under **WooCommerce → Settings → Tax**.
+
+Weight headers assume kilograms and centimetres: `Weight (kg)`, `Length (cm)`, `Width (cm)`, `Height (cm)`. If you later change the store units, map those columns by hand on the import screen.
+
+### Import a new file
+
+1. Repair the catalogue under **WooCommerce → Catalogue** so the attribute terms exist before the import.
+2. Open **Products → All Products → Import**.
+3. Choose the CSV. Leave **Update existing products** unticked for a first import.
+4. Check the mapping. Confirm `meta:fs_catalogue_data` maps as meta data.
+5. Run the importer and read the result for skipped rows.
+6. Open each variable product. Confirm the variations, prices, and stock. Untick **Used for variations** on Material when the material does not change.
+
+### Update products you already imported
+
+1. Export the products, or keep a CSV that still has their SKUs.
+2. Change the cells you want to update.
+3. Import again with **Update existing products** ticked.
+4. WooCommerce matches the row by SKU. An empty ID cell is correct for that match. Do not invent an ID. WooCommerce assigns IDs.
+
+To add variations to a variable product that is already in the shop, put the parent row first, then the new variation rows. Leave the variation ID empty, set Type to `variation`, and set Parent to the parent SKU. Import with **Update existing products** ticked. This one-step update is available in WooCommerce 11.1 and later. On an older store, import the parent update first, then import the variation rows with update unticked.
+
+## Demonstration sample
+
+`sample-products-DEMONSTRATION.csv` is a staging test, not a catalogue for sale.
+
+Every sample parent is a draft (`Published` `-1`) and hidden. Every sample name starts with `[DEMONSTRATION]`. Every sample SKU starts with `DEMO-`. Descriptions, the purchase note, and the custom field `fs_catalogue_data` all say the row is demonstration data. Prices are 1000 and 800. Stock numbers are small test quantities. None of these figures are market prices or real inventory.
+
+Variation rows use `Published` `1`. That only enables the variation under its parent. The parent draft keeps the product off the shop, out of search, and out of related products.
+
+The sample covers:
+
+| SKU | What it tests |
+| --- | --- |
+| DEMO-JW-EAR-001 | Simple earrings, in stock |
+| DEMO-JW-NEC-001 | Simple necklace, in stock |
+| DEMO-JW-SET-001 | Simple set, sale price, stock below the low-stock threshold, cross-sells to the earrings and necklace |
+| DEMO-GAR-RTW-001 | Simple ready-to-wear, sale scheduled from 2026-12-01 to 2026-12-15 |
+| DEMO-GAR-MEN-001 | Simple menswear, cross-sell to the jewellery set |
+| DEMO-GAR-WMN-001 | Variable womenswear. S / Maroon is on sale. M / Ivory is at the regular test price. The parent upsells the ready-to-wear row. |
+| DEMO-GAR-KID-001 | Simple kids' garment, quantity 0 |
+| DEMO-GAR-UNS-001 | Simple unstitched length in two categories |
+| DEMO-JW-RING-001 | Variable ring. Size 14 is the default and is on sale. Size 16 has quantity 0. |
+| DEMO-JW-BRC-001 | Simple bracelet, quantity 0, backorders set to notify |
+| DEMO-JW-BAN-001 | Variable bangles. Size 2.6 is the default and is on sale. Size 2.8 is below the low-stock threshold. |
+
+Import this file only on a staging site, and only to prove the importer. In **Products → All Products**, search for `DEMONSTRATION`. The Data column shows **Demonstration** on these rows. Trash them when the test is finished. If a demonstration product is published, WooCommerce shows a warning until you draft it or trash it.
+
+Do not reuse `DEMO-` SKUs for real products. Do not publish a row whose name still starts with `[DEMONSTRATION]`.
+
+## A real product, from the template
+
+1. Copy `woocommerce-product-import-template.csv`.
+2. Add one row per simple product or variable parent, then one row per variation.
+3. Use your own name, description, SKU, price, stock, and photos.
+4. Leave `meta:fs_catalogue_data` blank.
+5. Import as drafts (`Published` `-1`) if you want to check the products before they appear on the shop.
+6. Open each product, check the gallery, attributes, stock, and sale price, then publish.
+
+Replace the sample text. The point of the template is to give you the columns, not the wording.

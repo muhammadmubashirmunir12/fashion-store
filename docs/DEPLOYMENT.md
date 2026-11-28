@@ -7,17 +7,17 @@ The zip contains the child theme only. WordPress, Astra, and WooCommerce are ins
 ## Before packaging
 
 1. Put the real shop facts in `wp-content/themes/astra-child/inc/config.php`.
-2. Set `whatsapp.number` to digits and country code, with no plus sign.
-3. Replace `hello@example.com`, the address, the phone, and the hours.
-4. Leave currency, tax, and shipping out of that file.
+2. Leave `whatsapp.number` empty. After activating Fashion Store Checkout, save the business number on its settings screen.
+3. Leave email, phone, address, city, country, and hours empty until the business provides them.
+4. Keep `store.currency` as `PKR` and `store.payment_gateway` as `cod`. Do not invent a delivery price in that file.
 5. Run `php tools/check-theme.php`.
 6. Build the zip:
 
 ```powershell
-powershell -File tools/package-theme.ps1
+powershell -File tools/package-release.ps1
 ```
 
-`dist/astra-child.zip` must contain `astra-child/style.css` at the top of the archive. Do not zip the Git repository, `wp-config.php`, or database dumps.
+The same command writes `dist/astra-child.zip`, `dist/fs-checkout.zip`, and `dist/fashion-store-catalogue.zip`. Each archive uses forward-slash entry names and a folder at the root. Checksums are written to `dist/SHA256SUMS.txt`. Do not zip the Git repository, `wp-config.php`, or database dumps.
 
 ## Host setup
 

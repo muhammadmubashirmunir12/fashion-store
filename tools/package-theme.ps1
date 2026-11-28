@@ -1,19 +1,4 @@
-# Build a WordPress-uploadable zip of the child theme.
-$ErrorActionPreference = 'Stop'
-
-$root  = Split-Path -Parent $PSScriptRoot
-$theme = Join-Path $root 'wp-content\themes\astra-child'
-$dist  = Join-Path $root 'dist'
-$zip   = Join-Path $dist 'astra-child.zip'
-
-if ( -not (Test-Path (Join-Path $theme 'style.css')) ) {
-    throw "Child theme style.css was not found."
-}
-
-New-Item -ItemType Directory -Force -Path $dist | Out-Null
-if ( Test-Path $zip ) {
-    Remove-Item $zip
-}
-
-Compress-Archive -Path $theme -DestinationPath $zip
-Write-Output "Created $zip"
+# Child-theme packaging goes through the single locked release script.
+# That script also builds the plugin archives and refuses a second writer.
+& (Join-Path $PSScriptRoot 'package-release.ps1')
+exit $LASTEXITCODE

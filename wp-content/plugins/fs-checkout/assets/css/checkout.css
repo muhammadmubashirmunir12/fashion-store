@@ -1,0 +1,74 @@
+.fs-hp-wrap {
+    position: absolute !important;
+    left: -9999px !important;
+    height: 0;
+    overflow: hidden;
+}
+
+.woocommerce form.checkout .fs-country-locked,
+#ship-to-different-address,
+.woocommerce-shipping-fields {
+    display: none !important;
+}
+
+.fs-privacy-note {
+    margin: 0 0 1rem;
+    font-size: 0.95rem;
+}
+
+.fs-order-confirmed {
+    border: 1px solid #d9d9d9;
+    padding: 1rem 1.1rem;
+    margin: 0 0 1rem;
+}
+
+.fs-order-confirmed h2 {
+    margin: 0 0 0.4rem;
+    font-size: 1.35rem;
+}
+
+.fs-wa {
+    display: inline-block;
+    min-height: 48px;
+    line-height: 48px;
+    padding: 0 1.1rem;
+    margin-top: 0.75rem;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.fs-wa-row .fs-wa,
+.fs-wa-wrap .fs-wa {
+    width: 100%;
+}
+
+.fs-wa-note {
+    margin: 0.4rem 0 0;
+}
+
+.fs-wa:focus,
+#place_order:focus,
+.woocommerce form .input-text:focus,
+.woocommerce form select:focus,
+.woocommerce form textarea:focus {
+    outline: 2px solid #1a1a1a;
+    outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+    .woocommerce form.checkout .form-row {
+        width: 100% !important;
+        float: none !important;
+        clear: both;
+    }
+
+    .woocommerce form.checkout .input-text,
+    .woocommerce form.checkout select,
+    .woocommerce form.checkout textarea,
+    .woocommerce form.checkout #place_order,
+    .fs-wa {
+        width: 100%;
+        font-size: 16px;
+        min-height: 48px;
+    }
+}

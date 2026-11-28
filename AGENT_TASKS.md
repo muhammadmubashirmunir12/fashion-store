@@ -5,7 +5,7 @@ Status of the 60-minute launch. One agent chat takes one task. The architect tas
 | ID | Owner | Status | Where the code lives |
 | --- | --- | --- | --- |
 | T0 | architect | Done | `astra-child` bootstrap, config, loader, this contract |
-| T1 | catalog | In progress outside the stub | `catalogue/fashion-store-catalogue/` |
+| T1 | catalog | Integrated into plugins | `wp-content/plugins/fashion-store-catalogue/` |
 | T2 | content | Ready | `astra-child/modules/content/` |
 | T3 | storefront | In progress | `astra-child/modules/storefront/` |
 | T4 | checkout | In progress outside the stub | `wp-content/plugins/fs-checkout/` |
@@ -23,9 +23,7 @@ Done in this skeleton.
 
 ## T1 — Catalog
 
-Own `catalogue/fashion-store-catalogue/` only. Do not add seed code to `astra-child/modules/catalog/`.
-
-WordPress loads plugins from `wp-content/plugins/`. This copy sits outside that directory, so the architect will place it during T6. Keep working in the current directory until then.
+Own `wp-content/plugins/fashion-store-catalogue/` only. Do not add seed code to `astra-child/modules/catalog/`.
 
 Stay on WooCommerce APIs. Do not claim precious-metal purity or hallmarks. Do not commit product photographs. Demonstration products must be obvious sample data.
 
@@ -71,7 +69,7 @@ Blocked until T1–T5 report done.
 
 1. Run `php tools/check-theme.php`.
 2. Confirm each owner stayed in the directory named above. Leave working internals in place.
-3. Copy `catalogue/fashion-store-catalogue` to `wp-content/plugins/fashion-store-catalogue` only when the catalog agent has stopped editing it. WordPress will not load it from `catalogue/`.
+3. The catalogue plugin is already at `wp-content/plugins/fashion-store-catalogue`. Do not copy it back to `catalogue/`.
 4. Activate `astra-child` only. Do not recreate a second child theme.
 5. Keep the WhatsApp number in one merchant-facing setting. Today the order buttons read `fs-checkout`, while public page copy reads `inc/config.php`.
 6. On a WordPress site with Astra and WooCommerce, walk home → category → product → cart → checkout at 360px and at desktop width.
