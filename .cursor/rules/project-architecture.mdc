@@ -1,0 +1,18 @@
+---
+description: Module ownership and architecture constraints for the Garments & Jewellery store
+alwaysApply: true
+---
+
+# Architecture
+
+- One role per chat: `architect`, `catalog`, `content`, `storefront`, `checkout`, or `whatsapp`. Edit only that role's paths in `AGENTS.md`.
+- Do not edit WordPress core, WooCommerce core, or the Astra parent theme.
+- Do not edit `functions.php`, `inc/`, or `style.css` unless you are the architect.
+- Follow the path table in `AGENTS.md`. Catalogue stays in `catalogue/fashion-store-catalogue/`. Checkout and WhatsApp stay in `wp-content/plugins/fs-checkout/`. Homepage and content stay in their `astra-child` modules.
+- Do not recreate `wp-content/themes/fashion-store/`.
+- Theme palette and public page text come from `gj_config()`. Order-button settings stay in `fs-checkout`. Do not hardcode either.
+- Content hooks go in `gj_content_register()` at `gj_module_hook_priority( 'content' )`. Other roles keep the directories named in `AGENTS.md`.
+- Options use the prefix `gj_{role}_`. A new config key is an architect change.
+- No paid plugins, remote APIs, or custom payment gateways. Cash on delivery stays WooCommerce's gateway. WhatsApp stays a `wa.me` link.
+- No credentials, customer data, or `wp-config.php` in the repository.
+- Do not deploy.

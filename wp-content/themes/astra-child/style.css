@@ -1,0 +1,24 @@
+/*
+Theme Name: Garments & Jewellery
+Theme URI: https://github.com/
+Description: Astra child theme for a garments and jewellery shop. WooCommerce remains the store engine. Brand values live in inc/config.php.
+Author: Garments & Jewellery
+Template: astra
+Version: 1.0.0
+Requires at least: 6.2
+Tested up to: 6.7
+Requires PHP: 7.4
+License: GNU General Public License v2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: garments-jewellery
+*/
+
+/*
+Design tokens are printed from inc/config.php by inc/assets.php.
+Module CSS belongs in modules/{slug}/assets/ and must consume these variables.
+*/
+
+.gj-store :focus-visible {
+  outline: 2px solid var(--gj-color-accent, #8c6a3d);
+  outline-offset: 2px;
+}

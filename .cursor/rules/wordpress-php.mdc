@@ -1,0 +1,18 @@
+---
+description: PHP standards for the Astra child theme
+globs: "**/*.php"
+alwaysApply: false
+---
+
+# PHP
+
+- Start theme PHP files with `defined( 'ABSPATH' ) || exit;`.
+- Prefix functions `gj_`. Text domain: `garments-jewellery`. PHP 7.4 or newer.
+- Escape on output (`esc_html`, `esc_attr`, `esc_url`). Sanitize input. Nonces and capability checks protect every write.
+- Use `$wpdb->prepare()` for SQL. Do not use `eval`, shell execution, or raw `$_REQUEST`.
+- Put `add_action` and `add_filter` inside the module register function. Require files only from the same module.
+- Use named callbacks, tabs, and WordPress spacing so another agent can remove a hook without editing its body.
+
+```php
+echo '<a href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
+```

@@ -1,0 +1,14 @@
+---
+description: CSS and JavaScript standards for theme modules
+globs: "**/*.{css,js}"
+alwaysApply: false
+---
+
+# Assets
+
+- Colocate module CSS and JavaScript in `modules/{role}/assets/`.
+- Prefix selectors with `.gj-store .gj-{role}` and handles with `gj-{role}`.
+- Use `var(--gj-color-primary)` and the other `--gj-color-*` tokens. Do not copy hex values from config.
+- Enqueue with `gj_module_uri()` and `gj_asset_version()`.
+- Layouts must work at 360px width. Links and buttons need a visible `:focus-visible` state.
+- No frontend frameworks, bundlers, or third-party CDNs.
