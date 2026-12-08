@@ -64,7 +64,12 @@ $Columns = @(
     'Attribute 3 visible',
     'Attribute 3 global',
     'Attribute 3 default',
-    'meta:fs_catalogue_data'
+    'meta:fs_catalogue_data',
+    'meta:fs_catalogue_fabric',
+    'meta:fs_catalogue_care',
+    'meta:fs_catalogue_garment_guide',
+    'meta:fs_catalogue_ring_guide',
+    'meta:fs_catalogue_bangle_guide'
 )
 
 function New-CatalogueRow {
@@ -321,6 +326,17 @@ foreach ($row in $rows) {
     }
     if ($row['Images'] -ne '') {
         $failures.Add("$label must leave Images empty so the sample never downloads photography.")
+    }
+    foreach ($factColumn in @(
+        'meta:fs_catalogue_fabric',
+        'meta:fs_catalogue_care',
+        'meta:fs_catalogue_garment_guide',
+        'meta:fs_catalogue_ring_guide',
+        'meta:fs_catalogue_bangle_guide'
+    )) {
+        if ($row[$factColumn] -ne '') {
+            $failures.Add("$label must leave $factColumn empty. Demonstration rows cannot invent materials, care, or measurements.")
+        }
     }
     if ($row['ID'] -ne '') {
         $failures.Add("$label must leave ID empty.")

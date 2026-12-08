@@ -1,0 +1,141 @@
+.fs-catalogue-badge {
+	display: inline-block;
+	margin: 0 0.35rem 0.35rem 0;
+	padding: 0.15rem 0.45rem;
+	border: 1px solid currentColor;
+	font-size: 0.75rem;
+	line-height: 1.4;
+}
+
+.fs-catalogue-swatches {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin: 0 0 0.35rem;
+}
+
+.fs-catalogue-swatch {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	min-height: 2.75rem;
+	min-width: 2.75rem;
+	padding: 0.25rem 0.55rem;
+	border: 1px solid currentColor;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+
+.fs-catalogue-swatch[aria-pressed="true"] {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+.fs-catalogue-swatch:focus-visible,
+.fs-catalogue-wishlist-toggle:focus-visible,
+.fs-catalogue-preview-open:focus-visible,
+.fs-catalogue-preview button:focus-visible,
+.fs-catalogue-preview a:focus-visible,
+.fs-catalogue-guide-link a:focus-visible,
+.fs-catalogue-wishlist a:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+.fs-catalogue-swatch:disabled {
+	cursor: not-allowed;
+	opacity: 0.4;
+}
+
+.fs-catalogue-swatch-chip {
+	width: 1rem;
+	height: 1rem;
+	border: 1px solid currentColor;
+}
+
+.fs-catalogue-swatch-fallback,
+.fs-catalogue-guide-link {
+	margin: 0.35rem 0 0.5rem;
+}
+
+.fs-catalogue-wishlist-toggle,
+.fs-catalogue-preview-open {
+	min-height: 2.75rem;
+	margin: 0.35rem 0.35rem 0 0;
+}
+
+.fs-catalogue-preview {
+	width: min(40rem, calc(100vw - 1.5rem));
+	max-height: calc(100vh - 1.5rem);
+	padding: 1rem;
+	border: 1px solid currentColor;
+	color: inherit;
+}
+
+.fs-catalogue-preview::backdrop {
+	background: rgba(0, 0, 0, 0.45);
+}
+
+.fs-catalogue-preview-figure {
+	overflow: auto;
+	max-height: 50vh;
+	margin: 0 0 0.75rem;
+}
+
+.fs-catalogue-preview-figure img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+.fs-catalogue-preview-figure.is-zoomed img {
+	transform: scale(1.8);
+	transform-origin: top center;
+}
+
+.fs-catalogue-preview-thumbs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+	margin: 0 0 0.75rem;
+	padding: 0;
+	list-style: none;
+}
+
+.fs-catalogue-preview-thumbs button {
+	min-height: 2.75rem;
+	min-width: 2.75rem;
+}
+
+.fs-catalogue-wishlist-items {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.fs-catalogue-wishlist-items li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	align-items: center;
+	margin: 0 0 0.75rem;
+}
+
+.fs-catalogue-wishlist-items img {
+	width: 4.5rem;
+	height: auto;
+}
+
+.fs-catalogue-recent ul.products {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+	gap: 1rem;
+}
+
+@media (max-width: 400px) {
+	.fs-catalogue-preview {
+		width: calc(100vw - 1rem);
+		padding: 0.75rem;
+	}
+}

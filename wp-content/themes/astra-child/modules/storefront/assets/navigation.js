@@ -1,12 +1,21 @@
 /**
  * Mobile navigation and announcement dismissal.
+ * Search uses a native disclosure and does not need this file.
  */
 (function () {
 	'use strict';
 
 	var toggle = document.querySelector('[data-gj-nav-toggle]');
+	var closeButton = document.querySelector('[data-gj-nav-close]');
 	var nav = document.getElementById('gj-navigation');
 	var desktop = window.matchMedia('(min-width: 64rem)');
+
+	function focusable() {
+		if (!nav) {
+			return [];
+		}
+		return nav.querySelectorAll('a[href], button:not([disabled])');
+	}
 
 	function setOpen(open) {
 		if (!toggle || !nav) {
@@ -16,18 +25,20 @@
 		if (desktop.matches) {
 			toggle.setAttribute('aria-expanded', 'false');
 			nav.removeAttribute('data-open');
+			document.body.classList.remove('gj-nav-open');
 			return;
 		}
 
 		toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
 		if (open) {
 			nav.setAttribute('data-open', 'true');
-			var first = nav.querySelector('a, button');
-			if (first) {
-				first.focus();
+			document.body.classList.add('gj-nav-open');
+			if (closeButton) {
+				closeButton.focus();
 			}
 		} else {
 			nav.removeAttribute('data-open');
+			document.body.classList.remove('gj-nav-open');
 		}
 	}
 
@@ -37,10 +48,39 @@
 			setOpen(!open);
 		});
 
-		document.addEventListener('keydown', function (event) {
-			if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+		if (closeButton) {
+			closeButton.addEventListener('click', function () {
 				setOpen(false);
 				toggle.focus();
+			});
+		}
+
+		document.addEventListener('keydown', function (event) {
+			if (event.key !== 'Escape' || toggle.getAttribute('aria-expanded') !== 'true') {
+				return;
+			}
+			setOpen(false);
+			toggle.focus();
+		});
+
+		nav.addEventListener('keydown', function (event) {
+			if (event.key !== 'Tab' || toggle.getAttribute('aria-expanded') !== 'true') {
+				return;
+			}
+
+			var items = focusable();
+			if (!items.length) {
+				return;
+			}
+
+			var first = items[0];
+			var last = items[items.length - 1];
+			if (event.shiftKey && document.activeElement === first) {
+				event.preventDefault();
+				last.focus();
+			} else if (!event.shiftKey && document.activeElement === last) {
+				event.preventDefault();
+				first.focus();
 			}
 		});
 

@@ -1,0 +1,25 @@
+body.gj-operations-print {
+	margin: 1.5rem;
+	color: black;
+	background: white;
+	font: 16px/1.4 sans-serif;
+}
+
+body.gj-operations-print table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+body.gj-operations-print th,
+body.gj-operations-print td {
+	padding: 0.4rem;
+	border-bottom: 1px solid gray;
+	text-align: left;
+	vertical-align: top;
+}
+
+@media print {
+	.gj-operations-print-actions {
+		display: none;
+	}
+}

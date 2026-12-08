@@ -31,7 +31,7 @@ return array(
 		'background'       => '#f6f3ee',
 		'surface'          => '#ffffff',
 		'text'             => '#292524',
-		'muted'            => '#78716c',
+		'muted'            => '#6e6863',
 		'line'             => '#e7e0d6',
 	),
 	'whatsapp' => array(
@@ -58,10 +58,10 @@ return array(
 	'features' => array(
 		// Phase 5 switches. "no" or an empty value keeps the control hidden.
 		// Agents read these keys. Only the integrator adds new ones.
-		'swatches'         => 'no',
-		'wishlist'         => 'no',
-		'recently_viewed'  => 'no',
-		'quick_preview'    => 'no',
+		'swatches'         => 'yes',
+		'wishlist'         => 'yes',
+		'recently_viewed'  => 'yes',
+		'quick_preview'    => 'yes',
 		'size_guide'       => '',
 		'faqs'             => array(),
 		'analytics_id'     => '',

@@ -20,7 +20,17 @@ if (! defined('ABSPATH') && php_sapi_name() !== 'cli') {
 function fs_checkout_default_settings() {
     return array(
         'guest_checkout'    => 'yes',
+        'accounts_enabled'  => 'yes',
+        'coupons_enabled'   => 'yes',
         'cod_enabled'       => 'yes',
+        'free_shipping_threshold' => '',
+        'shipping_info'     => '',
+        'bacs_enabled'      => 'no',
+        'bacs_verified'     => 'no',
+        'bacs_bank_name'    => '',
+        'bacs_account_name' => '',
+        'bacs_account_number' => '',
+        'bacs_instructions' => '',
         'whatsapp_enabled'  => 'yes',
         'whatsapp_number'   => '',
         'whatsapp_label'    => 'Order on WhatsApp',
@@ -202,6 +212,322 @@ function fs_format_cost($cost) {
     $formatted = number_format((float) $cost, 2, '.', '');
     $trimmed   = rtrim(rtrim($formatted, '0'), '.');
     return '' === $trimmed ? '0' : $trimmed;
+}
+
+/**
+ * @param mixed $text Raw note.
+ * @param int   $max  Maximum characters.
+ * @return string
+ */
+function fs_clamp_note($text, $max) {
+    $text = strip_tags((string) $text);
+    $text = str_replace(array("\r\n", "\r"), "\n", $text);
+    $text = preg_replace("/[ \t]+/u", ' ', $text);
+    if (! is_string($text)) {
+        return '';
+    }
+    $text = trim($text);
+    if (function_exists('mb_substr')) {
+        return mb_substr($text, 0, $max, 'UTF-8');
+    }
+    return substr($text, 0, $max);
+}
+
+/**
+ * @param mixed $text Text.
+ * @return int
+ */
+function fs_text_length($text) {
+    $text = (string) $text;
+    if (function_exists('mb_strlen')) {
+        return (int) mb_strlen($text, 'UTF-8');
+    }
+    return strlen($text);
+}
+
+/**
+ * Empty or non-positive values disable the threshold. They do not make delivery free.
+ *
+ * @param mixed $raw Threshold.
+ * @return string
+ */
+function fs_sanitize_threshold($raw) {
+    $raw = trim((string) $raw);
+    if ('' === $raw || ! is_numeric($raw)) {
+        return '';
+    }
+    $value = (float) $raw;
+    if ($value <= 0) {
+        return '';
+    }
+    return fs_format_cost($value);
+}
+
+/**
+ * @param mixed $raw Threshold setting.
+ * @return float|null
+ */
+function fs_free_shipping_threshold($raw) {
+    $clean = fs_sanitize_threshold($raw);
+    if ('' === $clean) {
+        return null;
+    }
+    return (float) $clean;
+}
+
+/**
+ * A matching zone charge stays in place until the merchandise total reaches the threshold.
+ *
+ * @param float      $cost      Zone charge.
+ * @param float      $subtotal  Merchandise total.
+ * @param float|null $threshold Free-delivery threshold, or null when unset.
+ * @return float
+ */
+function fs_delivery_cost_for_subtotal($cost, $subtotal, $threshold) {
+    $cost = (float) $cost;
+    if ($cost < 0) {
+        $cost = 0.0;
+    }
+    if (null === $threshold) {
+        return $cost;
+    }
+    if (((float) $subtotal + 0.00001) >= (float) $threshold) {
+        return 0.0;
+    }
+    return $cost;
+}
+
+/**
+ * @param array<string, mixed> $package Shipping package.
+ * @return float
+ */
+function fs_package_merchandise_total(array $package) {
+    $total    = 0.0;
+    $contents = isset($package['contents']) && is_array($package['contents']) ? $package['contents'] : array();
+    foreach ($contents as $item) {
+        if (! is_array($item)) {
+            continue;
+        }
+        $total += isset($item['line_total']) ? (float) $item['line_total'] : 0.0;
+    }
+    return $total;
+}
+
+/**
+ * Equal-length comparison that stays valid on PHP 8 when the lengths differ.
+ *
+ * @param string $left  Stored value.
+ * @param string $right Supplied value.
+ * @return bool
+ */
+function fs_strings_match($left, $right) {
+    $left  = (string) $left;
+    $right = (string) $right;
+    if ('' === $left || strlen($left) !== strlen($right)) {
+        return false;
+    }
+    return hash_equals($left, $right);
+}
+
+/**
+ * @param mixed $left  Stored email.
+ * @param mixed $right Supplied email.
+ * @return bool
+ */
+function fs_emails_match($left, $right) {
+    $left  = strtolower(trim((string) $left));
+    $right = strtolower(trim((string) $right));
+    if (strlen($left) > 190 || strlen($right) > 190) {
+        return false;
+    }
+    return fs_strings_match($left, $right);
+}
+
+/**
+ * Guest tracking needs the order number, the billing email, and the secret order key.
+ * An account login is a separate check and is never implied by a mismatched user id.
+ *
+ * @param mixed $order_email   Billing email.
+ * @param mixed $given_email   Typed email.
+ * @param mixed $order_key     WooCommerce order key.
+ * @param mixed $given_key     Typed order key.
+ * @param mixed $order_number  Order number.
+ * @param mixed $given_number  Typed order number.
+ * @return bool
+ */
+function fs_guest_can_track($order_email, $given_email, $order_key, $given_key, $order_number, $given_number) {
+    if (! fs_emails_match($order_email, $given_email)) {
+        return false;
+    }
+    $order_key = trim((string) $order_key);
+    $given_key = trim((string) $given_key);
+    if (strlen($order_key) < 10 || strlen($order_key) > 190 || ! fs_strings_match($order_key, $given_key)) {
+        return false;
+    }
+    $order_number = fs_single_line($order_number);
+    $given_number = fs_single_line($given_number);
+    if ('' === $order_number || strlen($order_number) > 32 || ! fs_strings_match($order_number, $given_number)) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * @param int $viewer_id Logged-in user.
+ * @param int $owner_id  Customer on the order.
+ * @return bool
+ */
+function fs_account_can_view_order($viewer_id, $owner_id) {
+    $viewer_id = (int) $viewer_id;
+    $owner_id  = (int) $owner_id;
+    return $viewer_id > 0 && $owner_id > 0 && $viewer_id === $owner_id;
+}
+
+/**
+ * Fields safe to print after a successful tracking check.
+ * Email, phone, and address keys on the input are dropped.
+ *
+ * @param array<string, mixed> $row Order facts.
+ * @return array<string, mixed>
+ */
+function fs_tracking_public_summary(array $row) {
+    $items = array();
+    if (isset($row['items']) && is_array($row['items'])) {
+        foreach ($row['items'] as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $name = fs_single_line(isset($item['name']) ? $item['name'] : '');
+            if ('' === $name) {
+                continue;
+            }
+            $quantity = isset($item['quantity']) ? (int) $item['quantity'] : 1;
+            if ($quantity < 1) {
+                $quantity = 1;
+            }
+            if ($quantity > 999) {
+                $quantity = 999;
+            }
+            $items[] = array(
+                'name'     => $name,
+                'quantity' => $quantity,
+            );
+        }
+    }
+
+    return array(
+        'number'  => fs_single_line(isset($row['number']) ? $row['number'] : ''),
+        'status'  => fs_single_line(isset($row['status']) ? $row['status'] : ''),
+        'date'    => fs_single_line(isset($row['date']) ? $row['date'] : ''),
+        'total'   => fs_single_line(isset($row['total']) ? $row['total'] : ''),
+        'payment' => fs_single_line(isset($row['payment']) ? $row['payment'] : ''),
+        'items'   => $items,
+    );
+}
+
+/**
+ * Rejects blank, repeated, and placeholder account numbers.
+ *
+ * @param mixed $bank   Bank name.
+ * @param mixed $holder Account title.
+ * @param mixed $number Account number or IBAN.
+ * @return bool
+ */
+function fs_is_merchant_account($bank, $holder, $number) {
+    $bank   = fs_single_line($bank);
+    $holder = fs_single_line($holder);
+    $number = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) $number));
+    if (fs_text_length($bank) < 3 || fs_text_length($bank) > 80) {
+        return false;
+    }
+    if (fs_text_length($holder) < 3 || fs_text_length($holder) > 80) {
+        return false;
+    }
+    if (! preg_match('/^[A-Z0-9]{8,34}$/', $number)) {
+        return false;
+    }
+    if (preg_match('/^(.)\1+$/', $number)) {
+        return false;
+    }
+    $blocked = array('00000000', '11111111', '12345678', '123456789', '01234567', '99999999');
+    if (in_array($number, $blocked, true)) {
+        return false;
+    }
+    $haystack = strtoupper($bank . ' ' . $holder . ' ' . $number);
+    if (preg_match('/EXAMPLE|CHANGEME|PLACEHOLDER|XXXX|YOUR BANK|YOUR ACCOUNT|TODO/', $haystack)) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Bank transfer stays off unless the merchant enabled it and confirmed a real account.
+ *
+ * @param array<string, mixed> $settings Plugin settings.
+ * @return bool
+ */
+function fs_bacs_is_configured(array $settings) {
+    if ('yes' !== (isset($settings['bacs_enabled']) ? $settings['bacs_enabled'] : 'no')) {
+        return false;
+    }
+    if ('yes' !== (isset($settings['bacs_verified']) ? $settings['bacs_verified'] : 'no')) {
+        return false;
+    }
+    return fs_is_merchant_account(
+        isset($settings['bacs_bank_name']) ? $settings['bacs_bank_name'] : '',
+        isset($settings['bacs_account_name']) ? $settings['bacs_account_name'] : '',
+        isset($settings['bacs_account_number']) ? $settings['bacs_account_number'] : ''
+    );
+}
+
+/**
+ * Updates the native WooCommerce bank-transfer option without inventing an account.
+ * Unknown keys on the existing gateway settings are copied through.
+ *
+ * @param array<string, mixed> $settings          Plugin settings.
+ * @param mixed                $current_settings  woocommerce_bacs_settings.
+ * @param mixed                $current_accounts  woocommerce_bacs_accounts.
+ * @return array{settings: array<string, mixed>, accounts: array<int, mixed>}
+ */
+function fs_prepare_bacs_storage(array $settings, $current_settings, $current_accounts) {
+    if (! is_array($current_settings)) {
+        $current_settings = array();
+    }
+    if (! is_array($current_accounts)) {
+        $current_accounts = array();
+    }
+    $next = $current_settings;
+    if (! fs_bacs_is_configured($settings)) {
+        $next['enabled'] = 'no';
+        return array(
+            'settings' => $next,
+            'accounts' => $current_accounts,
+        );
+    }
+
+    $next['enabled'] = 'yes';
+    if (empty($next['title'])) {
+        $next['title'] = 'Bank transfer';
+    }
+    $instructions = trim((string) (isset($settings['bacs_instructions']) ? $settings['bacs_instructions'] : ''));
+    if ('' === $instructions) {
+        $instructions = 'Transfer the order total to the account below and use the order number as the payment reference.';
+    }
+    $next['instructions'] = $instructions;
+    $next['description']  = $instructions;
+    $account              = array(
+        'account_name'   => fs_single_line($settings['bacs_account_name']),
+        'account_number' => strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) $settings['bacs_account_number'])),
+        'bank_name'      => fs_single_line($settings['bacs_bank_name']),
+        'sort_code'      => '',
+        'iban'           => '',
+        'bic'            => '',
+    );
+
+    return array(
+        'settings' => $next,
+        'accounts' => array($account),
+    );
 }
 
 /**
@@ -522,7 +848,21 @@ function fs_checkout_sanitize_settings($input) {
 
     $settings                      = array();
     $settings['guest_checkout']    = $yes_no('guest_checkout');
+    $settings['accounts_enabled']  = $yes_no('accounts_enabled');
+    $settings['coupons_enabled']   = $yes_no('coupons_enabled');
     $settings['cod_enabled']       = $yes_no('cod_enabled');
+    if ('no' === $settings['guest_checkout']) {
+        $settings['accounts_enabled'] = 'yes';
+    }
+    $settings['free_shipping_threshold'] = fs_sanitize_threshold(isset($input['free_shipping_threshold']) ? $input['free_shipping_threshold'] : $defaults['free_shipping_threshold']);
+    $settings['shipping_info']           = fs_clamp_note(isset($input['shipping_info']) ? $input['shipping_info'] : $defaults['shipping_info'], 800);
+    $settings['bacs_enabled']            = $yes_no('bacs_enabled');
+    $settings['bacs_verified']           = $yes_no('bacs_verified');
+    $settings['bacs_bank_name']          = fs_clamp_line(isset($input['bacs_bank_name']) ? $input['bacs_bank_name'] : '', 80);
+    $settings['bacs_account_name']       = fs_clamp_line(isset($input['bacs_account_name']) ? $input['bacs_account_name'] : '', 80);
+    $account_number                      = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) (isset($input['bacs_account_number']) ? $input['bacs_account_number'] : '')));
+    $settings['bacs_account_number']     = substr($account_number, 0, 34);
+    $settings['bacs_instructions']       = fs_clamp_note(isset($input['bacs_instructions']) ? $input['bacs_instructions'] : '', 800);
     $settings['whatsapp_enabled']  = $yes_no('whatsapp_enabled');
     $settings['whatsapp_product']  = $yes_no('whatsapp_product');
     $settings['whatsapp_cart']     = $yes_no('whatsapp_cart');

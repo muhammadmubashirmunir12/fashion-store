@@ -1,7 +1,7 @@
 # Test plan — garments and jewellery store
 
 **Owner:** Agent E (testing, security, and deployment)  
-**Date:** 28 November 2026  
+**Date:** 8 December 2026  
 **Audience:** project director, store owner, and the agents who own homepage, catalogue, and checkout  
 **Release target:** public launch on InfinityFree free hosting  
 **Decision rule:** a case is PASS only after it has been executed and the expected result was observed. Otherwise the status is FAIL, BLOCKED, or NOT RUN.
@@ -216,17 +216,55 @@ For each FAIL record:
 
 Agent E does not patch another agent's module in the same change as the failing test.
 
+## 6.14 Phase 5 acceptance rows
+
+These rows sit on top of section 6. A PASS still requires an executed observation. Laboratory timings are not field performance.
+
+| ID | Case | Steps | Expected result |
+| --- | --- | --- | --- |
+| ISO-01 | Guest tracking secret | Call `fs_guest_can_track` with a matching email, order key, and order number, then with each value wrong. | Only the full match returns true. `hash_equals` is the comparison. |
+| ISO-02 | Tracking response | Build `fs_tracking_public_summary` with email, phone, and address present. | Those three keys are absent. Item name and quantity remain. |
+| ISO-03 | Account order | Call `fs_account_can_view_order` for the same user, a different user, and user id 0. | Only the matching positive user id returns true. |
+| ISO-04 | Live order row | On the demonstration databases, do not delete or edit order 58 or order 29. | This session must not be the writer. A read of the row is recorded separately. |
+| JOUR-01 | Guest browse | Logged out, open home, a variable product, and the cart. | Pages return 200. Demonstration titles stay labelled. Cart count stays 0 if nothing was added. |
+| JOUR-02 | Registered shopper | Sign in, open My Account orders, and confirm another customer's order is refused. | Only the signed-in customer's orders are listed. |
+| EDGE-01 | Out-of-stock variation | On a variable product, choose a variation the CSV marks out of stock. Do not place the order. | Price and stock text update. The add-to-cart control is not available for that combination. |
+| EDGE-02 | Blank delivery | Pure matcher with a blank cost and no fallback. | No rate is returned. |
+| EDGE-03 | Coupon | Apply a WooCommerce coupon at checkout. | The total changes only for a code the owner created. No code is invented by this test. |
+| EDGE-04 | Feature switches | With `features.wishlist`, `features.quick_preview`, `features.swatches`, and `features.recently_viewed` set to `no`, view a product. | Those controls are absent. |
+| A11Y-05 | Token contrast | Compute WCAG contrast for the configured pairs, then read computed colors on the homepage. | Normal text is at least 4.5:1. Non-text focus is at least 3:1. |
+| PERF-03 | Laboratory vitals | On one quiet local load, record TTFB, FCP, LCP, CLS, and INP if the browser exposes them. | Record the numbers and the viewport. Do not describe them as field data. Targets: LCP ≤ 2.5 s, CLS ≤ 0.1, INP ≤ 200 ms where measurable. |
+| HOST-01 | PHP 8.4 | Run `php tools/check-theme.php` on PHP 8.4. | Exit 0. |
+| HOST-02 | MariaDB | Dump and restore a throwaway database that is not the demonstration store. | The seeded row returns. The container is removed. |
+| NTF-04 | Password recovery | Use the WooCommerce lost-password form with a mailbox the tester controls. | The message arrives, or the case stays BLOCKED while SMTP is unconfigured. |
+| PKG-01 | Current archives | List `dist/*.zip` without building a new archive. | Entries match the current trees, contain no `wp-config.php`, and each zip is under 10 MB. |
+| REL-01 | Rollback note | Read the rollback section with the owner. | Astra can be activated without deleting orders. A database restore is not run against a database that already has real orders. |
+
 ## 8. Current execution snapshot
 
-Executed on 28 November 2026. Detail and the release decision are in `RELEASE_CHECKLIST.md`.
+Executed on 8 December 2026. The decision record is `RELEASE_CHECKLIST.md`.
 
 | ID | Status | Evidence |
 | --- | --- | --- |
-| SYN-01 | PASS | PHP 8.4.28 CLI (portable build, not on PATH) ran `php -l` on 48 repository PHP files. 0 failures. `php tools/check-theme.php` exited 0. |
-| SYN-02 | PASS | No custom HTML, PHP, or JS file reached 1 MB. Deploy zips are 12–30 KB. |
-| SYN-03 | NOT RUN | `node --check` passed on the three checkout scripts. No page was opened, so the browser console was not observed. |
-| SEC-02 | PASS | Repository search found no `wp-config.php`, private key, or SMTP password. `whatsapp.number` in theme config is empty. `923001112233` appears only inside test fixtures. |
-| Checkout pure tests | PASS | `php wp-content/plugins/fs-checkout/tests/run-pure-tests.php` printed `All pure checks passed`. This does not place an order. |
-| HP, NAV, CAT, SRCH, VAR, CART, CHK, WA, RSP, A11Y, PERF, SEC-01, SEC-03–SEC-07, ORD, NTF, hosted DEP | NOT RUN | No WordPress site is running. Docker Desktop's engine was not running. InfinityFree was not used. |
+| SYN-01 / HOST-01 | PASS | PHP 8.3.37 on the workstation ran `php tools/check-theme.php` (exit 0, 69 files at that moment). PHP 8.4.28 `php:8.4-cli` then ran the same command (exit 0, 72 files). |
+| SYN-02 | PASS | Static walk of the theme and both plugins found no HTML, PHP, or JS file at or over 1 MB. |
+| SEC-02 | PASS | No `wp-config.php` and no `.env` in the tree. Theme `whatsapp.number` and business email are empty. |
+| Checkout pure tests | PASS | `run-pure-tests.php` printed `All pure checks passed`, including tracking mismatches and bank transfer staying off. |
+| QA edge checks | PASS | `php tools/qa/edge-checks.php` printed `All edge checks passed`. |
+| Catalogue regression | PASS | `php wp-content/plugins/fashion-store-catalogue/tools/check-catalogue.php` printed `OK catalogue checks.` |
+| EDGE-02 | PASS | `tools/qa/edge-checks.php`: an unknown city with no priced fallback returns no rate. Explicit zero stays free. A negative cost is stored blank. |
+| ISO-01, ISO-02, ISO-03 | PASS | Covered by the pure tests and `tools/qa/edge-checks.php`. No demonstration order was opened. |
+| HP-01, JOUR-01 | PASS | Logged-out `http://127.0.0.1:8080/` returned the homepage. Header, hero, both collections, new arrivals, featured products in PKR, the cash-on-delivery note, and the footer were present. The announcement bar was not rendered; the theme has no announcement text. Product titles begin with `[DEMONSTRATION]`. |
+| NAV-03, CART empty | PASS | `http://127.0.0.1:8080/cart/` showed an empty cart and "Return to shop". Header count was 0 items. |
+| VAR-01 / EDGE-01 | PASS | On the demonstration ring, size 16 updated the variation to "Out of stock" and the add-to-cart control gained `disabled` and `wc-variation-is-unavailable`. Cart stayed at 0. |
+| WA-04 | PASS | No `wa.me` link was present on the homepage or that product. Theme number is empty. |
+| RSP-01, RSP-02, RSP-03 | PASS | Homepage horizontal overflow was false at 1280×800, 768×1024, and 390×844. At 1280 the menu button computed `display: none` and the primary links were in the tree. At 768 and 390 the menu button computed `display: flex`. |
+| A11Y-05 focus ring | PASS | Accent `#8c6a3d` on background `#f6f3ee` is 4.47:1, above the 3:1 non-text minimum. |
+| A11Y-05 muted text | FAIL | Featured lede computed `rgb(120, 113, 108)` on `rgb(246, 243, 238)` at 14.6px. Ratio 4.33:1, below 4.5:1. |
+| CAT-04 | PASS | The ring page states "DEMONSTRATION DATA. Not a real listing." |
+| EDGE-04 | FAIL | `inc/config.php` sets the four discovery switches to `no`. Wishlist, preview, and swatch classes still register their hooks, and recently viewed defaults its option to `yes`. The 8080 product page did not render those buttons in this session. |
+| PERF-03 | FAIL to meet the target | One laboratory sample at 520px: TTFB 4.96 s, FCP 6.90 s, CLS 0, 18 resources, 161490 transferred bytes. LCP entries were empty. INP was not produced. A later sample during an image download (TTFB 73 s) is discarded. These are not field numbers. |
+| HOST-02 | PASS | `tools/qa/isolated-backup.ps1` restored one seeded row on a new MariaDB 11 container named `fs-qa-mariadb-isolated`, then removed the container and the dump. The first attempt failed during startup and was rerun. The demonstration databases were not used. |
+| CHK-01 through CHK-05, JOUR-02, EDGE-03, ORD, NTF, ISO-04 row read, SEC-01, SEC-03 through SEC-07, hosted deploy | NOT RUN or BLOCKED | No order was placed and no demonstration database was restored. SMTP is not configured. InfinityFree was not used. |
 
-**Recommendation: NO-GO.** Shopper-facing flows were not executed, and the homepage body function is not implemented.
+**Recommendation: NO-GO.** See `RELEASE_CHECKLIST.md`.

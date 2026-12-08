@@ -62,7 +62,21 @@ class FS_Catalogue_Admin {
 
 		if ( 'save' === $action ) {
 			update_option( 'fs_catalogue_show_filters', isset( $_POST['fs_catalogue_show_filters'] ) ? 'yes' : 'no' );
+			update_option( 'fs_catalogue_track_recently_viewed', isset( $_POST['fs_catalogue_track_recently_viewed'] ) ? 'yes' : 'no' );
+			foreach ( array_values( FS_Catalogue_Facts::guide_fields() ) as $option_key ) {
+				$raw = isset( $_POST[ $option_key ] ) ? wp_kses_post( wp_unslash( $_POST[ $option_key ] ) ) : '';
+				if ( '' === fs_catalogue_plain_text( $raw ) ) {
+					delete_option( $option_key );
+					continue;
+				}
+				update_option( $option_key, $raw, false );
+			}
 			set_transient( 'fs_catalogue_admin_notice', 'saved', MINUTE_IN_SECONDS );
+		}
+
+		if ( 'enable-reviews' === $action ) {
+			FS_Catalogue_Merchandising::enable_reviews();
+			set_transient( 'fs_catalogue_admin_notice', 'reviews', MINUTE_IN_SECONDS );
 		}
 
 		if ( 'restore-settings' === $action ) {
@@ -176,13 +190,41 @@ class FS_Catalogue_Admin {
 		submit_button( __( 'Repair catalogue structure', 'fashion-store-catalogue' ), 'primary', 'submit', false );
 		echo '</form>';
 
-		echo '<form method="post" style="margin-bottom:1rem;">';
+		$recent   = get_option( 'fs_catalogue_track_recently_viewed', 'yes' );
+		$reviews  = get_option( 'woocommerce_enable_reviews' );
+		$ratings  = get_option( 'woocommerce_enable_review_rating' );
+
+		echo '<form method="post" style="margin-bottom:1rem;max-width:46rem;">';
 		wp_nonce_field( 'fs_catalogue_action' );
 		echo '<input type="hidden" name="fs_catalogue_action" value="save" />';
-		echo '<label><input type="checkbox" name="fs_catalogue_show_filters" value="yes" ' . checked( $filters, 'yes', false ) . ' /> ';
+		echo '<p><label><input type="checkbox" name="fs_catalogue_show_filters" value="yes" ' . checked( $filters, 'yes', false ) . ' /> ';
 		echo esc_html__( 'Show native search and attribute filters on the shop and category pages.', 'fashion-store-catalogue' );
-		echo '</label> ';
-		submit_button( __( 'Save filter choice', 'fashion-store-catalogue' ), 'secondary', 'submit', false );
+		echo '</label></p>';
+		echo '<p><label><input type="checkbox" name="fs_catalogue_track_recently_viewed" value="yes" ' . checked( $recent, 'yes', false ) . ' /> ';
+		echo esc_html__( 'Remember recently viewed products in WooCommerce’s first-party cookie of product numbers.', 'fashion-store-catalogue' );
+		echo '</label></p>';
+
+		echo '<h2>' . esc_html__( 'Size guides', 'fashion-store-catalogue' ) . '</h2>';
+		echo '<p>' . esc_html__( 'These notes are yours to write. Leave a box empty and that guide stays hidden. A note on the product itself replaces the matching shop default.', 'fashion-store-catalogue' ) . '</p>';
+		self::guide_field( 'fs_catalogue_default_garment_guide', __( 'Garment size guide', 'fashion-store-catalogue' ), __( 'Used for products in Garments when that product has no garment guide of its own.', 'fashion-store-catalogue' ) );
+		self::guide_field( 'fs_catalogue_default_ring_guide', __( 'Ring size guide', 'fashion-store-catalogue' ), __( 'Used for products in Rings when that product has no ring guide of its own.', 'fashion-store-catalogue' ) );
+		self::guide_field( 'fs_catalogue_default_bangle_guide', __( 'Bangle size guide', 'fashion-store-catalogue' ), __( 'Used for products in Bangles when that product has no bangle guide of its own.', 'fashion-store-catalogue' ) );
+		submit_button( __( 'Save catalogue choices', 'fashion-store-catalogue' ), 'secondary', 'submit', false );
+		echo '</form>';
+
+		echo '<h2>' . esc_html__( 'Reviews', 'fashion-store-catalogue' ) . '</h2>';
+		echo '<p>' . esc_html(
+			sprintf(
+				/* translators: 1: reviews state, 2: star rating state */
+				__( 'WooCommerce reviews are %1$s. Star ratings are %2$s. Customers write reviews from the product page. This catalogue does not add sample reviews.', 'fashion-store-catalogue' ),
+				'yes' === $reviews ? __( 'on', 'fashion-store-catalogue' ) : __( 'off', 'fashion-store-catalogue' ),
+				'yes' === $ratings ? __( 'on', 'fashion-store-catalogue' ) : __( 'off', 'fashion-store-catalogue' )
+			)
+		) . '</p>';
+		echo '<form method="post" style="margin-bottom:1rem;">';
+		wp_nonce_field( 'fs_catalogue_action' );
+		echo '<input type="hidden" name="fs_catalogue_action" value="enable-reviews" />';
+		submit_button( __( 'Enable native reviews and star ratings', 'fashion-store-catalogue' ), 'secondary', 'submit', false );
 		echo '</form>';
 
 		if ( is_array( get_option( 'fs_catalogue_previous_store_settings', null ) ) ) {
@@ -199,7 +241,9 @@ class FS_Catalogue_Admin {
 		echo '<li>' . esc_html__( 'Demonstration sample, drafts only:', 'fashion-store-catalogue' ) . ' <code>' . esc_html( $sample ) . '</code></li>';
 		echo '<li>' . esc_html__( 'Product management guide:', 'fashion-store-catalogue' ) . ' <code>' . esc_html( $guide ) . '</code></li>';
 		echo '</ul>';
-		echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=product&page=product_importer' ) ) . '">' . esc_html__( 'Open the WooCommerce product importer', 'fashion-store-catalogue' ) . '</a></p>';
+		echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=product&page=product_importer' ) ) . '">' . esc_html__( 'Open the WooCommerce product importer', 'fashion-store-catalogue' ) . '</a> ';
+		echo '<a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=product' ) ) . '">' . esc_html__( 'Open bulk product editing', 'fashion-store-catalogue' ) . '</a></p>';
+		echo '<p>' . esc_html__( 'Bulk edit can set a fabric note and a care note on the selected products. Leave those boxes blank to keep the current text. Price, stock, and categories stay on WooCommerce’s own bulk edit. Wishlist pages use the shortcode [fs_catalogue_wishlist]. Colour chips are optional hex values on Products → Attributes → Colour.', 'fashion-store-catalogue' ) . '</p>';
 
 		if ( is_array( $log ) && $log ) {
 			echo '<h2>' . esc_html__( 'Latest setup log', 'fashion-store-catalogue' ) . '</h2><ul>';
@@ -210,6 +254,19 @@ class FS_Catalogue_Admin {
 		}
 
 		echo '</div>';
+	}
+
+	/**
+	 * Prints one shop-default size guide field.
+	 *
+	 * @param string $key   Option key.
+	 * @param string $label Field label.
+	 * @param string $help  Help text.
+	 */
+	private static function guide_field( $key, $label, $help ) {
+		echo '<p><label for="' . esc_attr( $key ) . '"><strong>' . esc_html( $label ) . '</strong></label><br />';
+		echo '<textarea class="large-text" rows="5" id="' . esc_attr( $key ) . '" name="' . esc_attr( $key ) . '">' . esc_textarea( (string) get_option( $key, '' ) ) . '</textarea><br />';
+		echo '<span class="description">' . esc_html( $help ) . '</span></p>';
 	}
 
 	/**
@@ -341,7 +398,10 @@ class FS_Catalogue_Admin {
 			return __( 'Catalogue structure checked. Categories and attributes are ready. No products were created.', 'fashion-store-catalogue' );
 		}
 		if ( 'saved' === $flag ) {
-			return __( 'Filter choice saved.', 'fashion-store-catalogue' );
+			return __( 'Catalogue choices saved. Empty size guides stay hidden.', 'fashion-store-catalogue' );
+		}
+		if ( 'reviews' === $flag ) {
+			return __( 'WooCommerce reviews and star ratings are on. No reviews were created.', 'fashion-store-catalogue' );
 		}
 		if ( 'restored' === $flag ) {
 			return __( 'Currency and stock settings were restored to the values saved before the first catalogue setup.', 'fashion-store-catalogue' );

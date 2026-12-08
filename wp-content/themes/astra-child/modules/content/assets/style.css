@@ -1,0 +1,96 @@
+/**
+ * Information pages.
+ * Colours come from the --gj-color-* tokens printed by the child theme.
+ */
+
+.gj-store.gj-content-view .entry-header,
+.gj-store.gj-content-view .entry-content {
+	width: min(40rem, calc(100% - 2rem));
+	margin-inline: auto;
+}
+
+.gj-store.gj-content-view .entry-header {
+	padding-top: 2.5rem;
+}
+
+.gj-store .gj-content-page .entry-title,
+.gj-store.gj-content-view .entry-title {
+	margin: 0;
+	color: var(--gj-color-primary);
+	font-family: "Palatino Linotype", Palatino, "Iowan Old Style", "Times New Roman", serif;
+	font-size: clamp(2.1rem, 5vw, 3.25rem);
+	font-weight: 500;
+	letter-spacing: 0.01em;
+	line-height: 1.15;
+}
+
+.gj-store .gj-content-page .entry-content,
+.gj-store.gj-content-view .entry-content {
+	padding-bottom: 4rem;
+	color: var(--gj-color-text);
+	font-size: 1.05rem;
+	line-height: 1.7;
+}
+
+.gj-store .gj-content-page .entry-content h2 {
+	margin: 2rem 0 0.75rem;
+	color: var(--gj-color-primary);
+	font-family: "Palatino Linotype", Palatino, "Iowan Old Style", "Times New Roman", serif;
+	font-size: 1.7rem;
+	font-weight: 500;
+	line-height: 1.2;
+}
+
+.gj-store .gj-content-page .entry-content p,
+.gj-store .gj-content-page .entry-content ul {
+	margin: 0 0 1rem;
+}
+
+.gj-store .gj-content-page .entry-content ul {
+	padding-left: 1.15rem;
+}
+
+.gj-store .gj-content-page .entry-content a {
+	color: var(--gj-color-text);
+	text-decoration-color: var(--gj-color-accent);
+	text-underline-offset: 0.2em;
+}
+
+.gj-store .gj-content-page .entry-content a:focus-visible {
+	outline: 2px solid var(--gj-color-accent);
+	outline-offset: 3px;
+}
+
+.gj-store .gj-content-faq {
+	border-top: 1px solid var(--gj-color-line);
+}
+
+.gj-store .gj-content-faq:last-child {
+	border-bottom: 1px solid var(--gj-color-line);
+}
+
+.gj-store .gj-content-faq summary {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0.75rem 0;
+	color: var(--gj-color-primary);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.gj-store .gj-content-faq p {
+	margin-top: 0;
+	color: var(--gj-color-muted);
+}
+
+@media (min-width: 48rem) {
+	.gj-store.gj-content-view .entry-header,
+	.gj-store.gj-content-view .entry-content {
+		width: min(40rem, calc(100% - 3rem));
+	}
+
+	.gj-store.gj-content-view .entry-header {
+		padding-top: 4rem;
+	}
+}

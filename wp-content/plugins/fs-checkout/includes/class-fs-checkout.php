@@ -40,8 +40,12 @@ class FS_Checkout {
         add_action('woocommerce_store_api_checkout_update_order_from_request', array(__CLASS__, 'validate_store_api'), 10, 2);
         add_filter('woocommerce_no_shipping_available_html', array(__CLASS__, 'no_shipping_message'));
         add_filter('woocommerce_cart_no_shipping_available_html', array(__CLASS__, 'no_shipping_message'));
+        add_action('woocommerce_before_cart', array(__CLASS__, 'shipping_information'));
+        add_action('woocommerce_before_checkout_form', array(__CLASS__, 'shipping_information'));
+        add_action('woocommerce_before_checkout_billing_form', array(__CLASS__, 'saved_address_note'));
         add_action('woocommerce_before_thankyou', array(__CLASS__, 'confirmation_banner'));
         add_filter('woocommerce_thankyou_order_received_text', array(__CLASS__, 'confirmation_text'), 10, 2);
+        add_filter('woocommerce_add_to_cart_fragments', array(__CLASS__, 'cart_fragments'));
         add_action('wp_enqueue_scripts', array(__CLASS__, 'enqueue'));
         add_filter('body_class', array(__CLASS__, 'body_class'));
         add_action('send_headers', array(__CLASS__, 'confirmation_headers'));
@@ -80,6 +84,9 @@ class FS_Checkout {
             $gateways = array();
         }
         $settings = FS_Checkout_Plugin::settings();
+        if (! fs_bacs_is_configured($settings)) {
+            unset($gateways['bacs']);
+        }
         if ('yes' !== $settings['cod_enabled'] || isset($gateways['cod']) || self::$resolving_cod) {
             return $gateways;
         }
@@ -470,18 +477,104 @@ class FS_Checkout {
         if (! is_a($order, 'WC_Order')) {
             return;
         }
+        $status   = function_exists('wc_get_order_status_name') ? wc_get_order_status_name($order->get_status()) : $order->get_status();
+        $shipping = wp_strip_all_tags($order->get_shipping_to_display());
         echo '<section class="fs-order-confirmed">';
         echo '<h2>' . esc_html__('Order confirmed', 'fs-checkout') . '</h2>';
         echo '<p>';
         echo esc_html(
             sprintf(
-                /* translators: 1: order number, 2: payment method title */
-                __('Order %1$s has been received. Payment: %2$s. Keep this order number for delivery.', 'fs-checkout'),
+                /* translators: 1: order number, 2: status name, 3: payment method title, 4: delivery charge */
+                __('Order %1$s is %2$s. Payment: %3$s. Delivery: %4$s.', 'fs-checkout'),
                 $order->get_order_number(),
-                $order->get_payment_method_title()
+                $status,
+                $order->get_payment_method_title(),
+                '' !== $shipping ? $shipping : __('not charged', 'fs-checkout')
             )
         );
-        echo '</p></section>';
+        echo '</p>';
+        self::confirmation_links($order);
+        echo '</section>';
+    }
+
+    /**
+     * Account history for the owner, or the secret key a guest needs for later tracking.
+     *
+     * @param WC_Order $order Order already shown on the confirmation page.
+     * @return void
+     */
+    private static function confirmation_links($order) {
+        $owner = (int) $order->get_user_id();
+        if ($owner > 0 && (int) get_current_user_id() === $owner && function_exists('wc_get_account_endpoint_url')) {
+            $history = wc_get_account_endpoint_url('orders');
+            $view    = function_exists('wc_get_endpoint_url') ? wc_get_endpoint_url('view-order', $order->get_id(), wc_get_page_permalink('myaccount')) : $history;
+            echo '<p><a href="' . esc_url($view) . '">' . esc_html__('View this order', 'fs-checkout') . '</a> ';
+            echo '<a href="' . esc_url($history) . '">' . esc_html__('Order history', 'fs-checkout') . '</a></p>';
+            echo '<p>' . esc_html__('You can order these items again from the order page.', 'fs-checkout') . '</p>';
+            return;
+        }
+
+        $page_id = (int) get_option('fs_checkout_tracking_page_id');
+        echo '<p>' . esc_html__('Save the order number, the email on this order, and the order key below. All three are required to check the status later, and they do not open anyone else\'s order.', 'fs-checkout') . '</p>';
+        echo '<p><strong>' . esc_html__('Order key', 'fs-checkout') . '</strong> <code>' . esc_html($order->get_order_key()) . '</code></p>';
+        if ($page_id > 0 && 'publish' === get_post_status($page_id)) {
+            echo '<p><a href="' . esc_url(get_permalink($page_id)) . '">' . esc_html__('Track this order', 'fs-checkout') . '</a></p>';
+        }
+    }
+
+    /**
+     * @return void
+     */
+    public static function shipping_information() {
+        $settings  = FS_Checkout_Plugin::settings();
+        $note      = isset($settings['shipping_info']) ? trim((string) $settings['shipping_info']) : '';
+        $threshold = fs_free_shipping_threshold(isset($settings['free_shipping_threshold']) ? $settings['free_shipping_threshold'] : '');
+        if ('' === $note && null === $threshold) {
+            return;
+        }
+        echo '<section class="fs-shipping-info">';
+        if ('' !== $note) {
+            echo '<p>' . nl2br(esc_html($note)) . '</p>';
+        }
+        if (null !== $threshold && function_exists('wc_price')) {
+            echo '<p>' . esc_html(
+                sprintf(
+                    /* translators: %s: order amount that qualifies for free delivery */
+                    __('Free delivery applies when the merchandise total reaches %s.', 'fs-checkout'),
+                    wp_strip_all_tags(wc_price($threshold))
+                )
+            ) . '</p>';
+        }
+        echo '</section>';
+    }
+
+    /**
+     * @return void
+     */
+    public static function saved_address_note() {
+        if (! is_user_logged_in()) {
+            return;
+        }
+        echo '<p class="fs-saved-address">' . esc_html__('You are checking out with your account. This delivery address is saved for next time.', 'fs-checkout') . '</p>';
+    }
+
+    /**
+     * Refresh the storefront cart link after an add-to-cart request.
+     *
+     * @param array<string, string> $fragments Cart fragments.
+     * @return array<string, string>
+     */
+    public static function cart_fragments($fragments) {
+        if (! is_array($fragments) || ! function_exists('gj_storefront_cart')) {
+            return is_array($fragments) ? $fragments : array();
+        }
+        ob_start();
+        gj_storefront_cart();
+        $html = ob_get_clean();
+        if (is_string($html) && false !== strpos($html, 'gj-storefront-cart')) {
+            $fragments['a.gj-storefront-cart'] = $html;
+        }
+        return $fragments;
     }
 
     /**
@@ -490,7 +583,10 @@ class FS_Checkout {
      * @return string
      */
     public static function confirmation_text($text, $order) {
-        unset($text, $order);
+        unset($text);
+        if (is_a($order, 'WC_Order') && 'bacs' === $order->get_payment_method()) {
+            return __('Thank you. Your order has been received. Complete the bank transfer using the instructions below. A receipt email is sent only if this site\'s mail is working.', 'fs-checkout');
+        }
         return __('Thank you. Your order has been received and is ready for the store to review. Cash is collected when the order arrives. A receipt email is sent only if this site\'s mail is working.', 'fs-checkout');
     }
 
@@ -498,11 +594,21 @@ class FS_Checkout {
      * @return void
      */
     public static function enqueue() {
-        if (! function_exists('is_checkout') || ! is_checkout()) {
+        $checkout = function_exists('is_checkout') && is_checkout();
+        $account  = function_exists('is_account_page') && is_account_page();
+        $cart     = function_exists('is_cart') && is_cart();
+        $tracking = false;
+        if (function_exists('is_page')) {
+            $page_id  = (int) get_option('fs_checkout_tracking_page_id');
+            $tracking = $page_id > 0 && is_page($page_id);
+        }
+        if (! $checkout && ! $account && ! $cart && ! $tracking) {
             return;
         }
         wp_enqueue_style('fs-checkout', FS_CHECKOUT_URL . 'assets/css/checkout.css', array(), FS_CHECKOUT_VERSION);
-        wp_enqueue_script('fs-checkout', FS_CHECKOUT_URL . 'assets/js/checkout.js', array(), FS_CHECKOUT_VERSION, true);
+        if ($checkout) {
+            wp_enqueue_script('fs-checkout', FS_CHECKOUT_URL . 'assets/js/checkout.js', array(), FS_CHECKOUT_VERSION, true);
+        }
     }
 
     /**

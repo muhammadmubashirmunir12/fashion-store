@@ -29,6 +29,8 @@ wp-content/plugins/*
 !wp-content/plugins/fs-checkout/**
 !wp-content/plugins/fashion-store-catalogue/
 !wp-content/plugins/fashion-store-catalogue/**
+!wp-content/plugins/fs-operations/
+!wp-content/plugins/fs-operations/**
 wp-content/themes/astra/
 
 # Dependencies and packages

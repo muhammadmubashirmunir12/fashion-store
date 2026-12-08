@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Fashion Store Catalogue
- * Description: Native WooCommerce catalogue for garments and jewellery. Creates categories, size, colour, and material attributes, Pakistani rupee settings, stock defaults, and shop filters. It does not publish products.
- * Version: 1.0.0
+ * Description: Native WooCommerce catalogue for garments and jewellery. Creates categories, size, colour, and material attributes, Pakistani rupee settings, stock defaults, and shop filters. Adds owner-written size and care facts, swatches, and discovery tools. It does not publish products.
+ * Version: 1.1.0
  * Author: Fashion Store Catalogue
  * Requires at least: 6.4
  * Requires PHP: 7.4
@@ -16,17 +16,40 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FS_CATALOGUE_VERSION', '1.0.0' );
+define( 'FS_CATALOGUE_VERSION', '1.1.0' );
 define( 'FS_CATALOGUE_FILE', __FILE__ );
 define( 'FS_CATALOGUE_DIR', plugin_dir_path( __FILE__ ) );
 
+require_once FS_CATALOGUE_DIR . 'includes/helpers.php';
 require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-installer.php';
 require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-admin.php';
 require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-storefront.php';
+require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-sorting.php';
+require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-swatches.php';
+require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-facts.php';
+require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-wishlist.php';
+require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-recent.php';
+require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-preview.php';
+require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-badges.php';
+require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-merchandising.php';
+require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-blocks.php';
 
 /**
  * Starts catalogue features after WooCommerce has loaded.
  */
+/**
+ * Theme feature switches. Without the theme, the catalogue control stays available.
+ *
+ * @param string $key Feature key.
+ * @return bool
+ */
+function fs_catalogue_feature_enabled( $key ) {
+	if ( ! function_exists( 'gj_config' ) ) {
+		return true;
+	}
+	return 'yes' === (string) gj_config( 'features.' . $key, 'no' );
+}
+
 function fs_catalogue_boot() {
 	if ( ! class_exists( 'WooCommerce' ) ) {
 		add_action( 'admin_notices', 'fs_catalogue_woocommerce_missing_notice' );
@@ -35,6 +58,15 @@ function fs_catalogue_boot() {
 
 	FS_Catalogue_Admin::init();
 	FS_Catalogue_Storefront::init();
+	FS_Catalogue_Sorting::init();
+	FS_Catalogue_Swatches::init();
+	FS_Catalogue_Facts::init();
+	FS_Catalogue_Wishlist::init();
+	FS_Catalogue_Recent::init();
+	FS_Catalogue_Preview::init();
+	FS_Catalogue_Badges::init();
+	FS_Catalogue_Merchandising::init();
+	FS_Catalogue_Blocks::init();
 
 	add_action( 'admin_init', array( 'FS_Catalogue_Installer', 'maybe_install' ) );
 	add_action( 'init', array( 'FS_Catalogue_Installer', 'maybe_flush_rewrites' ), 99 );

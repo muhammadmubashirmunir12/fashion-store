@@ -1,6 +1,6 @@
 <?php
 /**
- * Storefront markup. Brand text comes from gj_public_config().
+ * Storefront chrome. Brand text comes from gj_public_config().
  *
  * @package Garments_Jewellery
  */
@@ -75,13 +75,74 @@ function gj_storefront_shop_url() {
 }
 
 /**
+ * Account URL. Falls back to the WordPress login screen.
+ *
+ * @return string
+ */
+function gj_storefront_account_url() {
+	if ( function_exists( 'wc_get_page_permalink' ) ) {
+		$url = wc_get_page_permalink( 'myaccount' );
+		if ( is_string( $url ) && '' !== $url ) {
+			return $url;
+		}
+	}
+
+	if ( function_exists( 'wp_login_url' ) ) {
+		return wp_login_url();
+	}
+
+	return '';
+}
+
+/**
+ * Saved-items URL for the current visitor.
+ *
+ * @return string
+ */
+function gj_storefront_saved_url() {
+	$account = gj_storefront_account_url();
+	if ( '' === $account ) {
+		return '';
+	}
+
+	if ( function_exists( 'is_user_logged_in' ) && is_user_logged_in() && function_exists( 'wc_get_account_endpoint_url' ) ) {
+		$url = wc_get_account_endpoint_url( 'saved' );
+		if ( is_string( $url ) && '' !== $url ) {
+			return $url;
+		}
+	}
+
+	return $account;
+}
+
+/**
+ * Permalink of a published page, or an empty string.
+ *
+ * @param string $slug Page slug.
+ * @return string
+ */
+function gj_storefront_published_page_url( $slug ) {
+	if ( ! function_exists( 'get_page_by_path' ) ) {
+		return '';
+	}
+
+	$page = get_page_by_path( $slug );
+	if ( ! $page instanceof WP_Post || 'publish' !== $page->post_status ) {
+		return '';
+	}
+
+	$link = get_permalink( $page );
+	return is_string( $link ) ? $link : '';
+}
+
+/**
  * First matching product category.
  *
  * @param string[] $slugs Candidate slugs.
  * @return WP_Term|null
  */
 function gj_storefront_category( $slugs ) {
-	if ( ! taxonomy_exists( 'product_cat' ) ) {
+	if ( ! function_exists( 'taxonomy_exists' ) || ! taxonomy_exists( 'product_cat' ) ) {
 		return null;
 	}
 
@@ -96,26 +157,87 @@ function gj_storefront_category( $slugs ) {
 }
 
 /**
- * Homepage sections.
+ * Child categories of the first matching parent.
+ *
+ * @param string[] $parent_slugs Parent slugs.
+ * @return WP_Term[]
  */
-function gj_storefront_render_home() {
-	$public = gj_storefront_public();
-	echo '<div class="gj-storefront gj-storefront-home">';
-	gj_storefront_render_hero( $public );
-	gj_storefront_render_categories();
-	gj_storefront_render_arrivals();
-	gj_storefront_render_featured();
-	gj_storefront_render_benefits( $public );
-	echo '</div>';
+function gj_storefront_child_terms( $parent_slugs ) {
+	$parent = gj_storefront_category( $parent_slugs );
+	if ( ! $parent instanceof WP_Term || ! function_exists( 'get_terms' ) ) {
+		return array();
+	}
+
+	$terms = get_terms(
+		array(
+			'taxonomy'   => 'product_cat',
+			'parent'     => (int) $parent->term_id,
+			'hide_empty' => false,
+		)
+	);
+
+	if ( is_wp_error( $terms ) || ! is_array( $terms ) ) {
+		return array();
+	}
+
+	$list = array();
+	foreach ( $terms as $term ) {
+		if ( $term instanceof WP_Term ) {
+			$list[] = $term;
+		}
+	}
+
+	return $list;
 }
 
 /**
- * Announcement using the configured tagline.
+ * Cart or checkout, where a fixed control would cover the order button.
+ *
+ * @return bool
+ */
+function gj_storefront_is_cart_or_checkout() {
+	if ( function_exists( 'is_cart' ) && is_cart() ) {
+		return true;
+	}
+
+	if ( function_exists( 'is_checkout' ) && is_checkout() ) {
+		return true;
+	}
+
+	return false;
+}
+
+/**
+ * Support link. Hidden when Fashion Store Checkout has no number.
+ *
+ * @param string $class CSS class.
+ */
+function gj_storefront_whatsapp_link( $class ) {
+	if ( ! function_exists( 'gj_whatsapp_url' ) ) {
+		return;
+	}
+
+	$url = gj_whatsapp_url();
+	if ( '' === $url ) {
+		return;
+	}
+
+	echo '<a class="' . esc_attr( $class ) . '" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">';
+	echo esc_html__( 'WhatsApp support', 'garments-jewellery' );
+	echo '</a>';
+}
+
+/**
+ * Announcement using Customizer text, then the configured tagline.
  *
  * @param array<string, mixed> $public Public config.
  */
 function gj_storefront_render_announcement( $public ) {
-	$text = isset( $public['tagline'] ) ? trim( (string) $public['tagline'] ) : '';
+	if ( ! gj_storefront_announce_enabled() ) {
+		return;
+	}
+
+	$text = gj_storefront_announce_text( $public );
 	if ( '' === $text ) {
 		return;
 	}
@@ -123,12 +245,15 @@ function gj_storefront_render_announcement( $public ) {
 	echo '<div class="gj-storefront gj-storefront-announce" id="gj-announcement" data-key="' . esc_attr( md5( $text ) ) . '" role="region" aria-label="' . esc_attr__( 'Announcement', 'garments-jewellery' ) . '">';
 	echo '<div class="gj-storefront-wrap gj-storefront-announce-inner">';
 	echo '<p>' . esc_html( $text ) . '</p>';
-	echo '<button type="button" class="gj-storefront-dismiss" data-gj-announce-dismiss>' . esc_html__( 'Dismiss', 'garments-jewellery' ) . '</button>';
+	echo '<button type="button" class="gj-storefront-dismiss" data-gj-announce-dismiss>';
+	echo '<span class="screen-reader-text">' . esc_html__( 'Close announcement', 'garments-jewellery' ) . '</span>';
+	gj_storefront_icon( 'close' );
+	echo '</button>';
 	echo '</div></div>';
 }
 
 /**
- * Header: brand, primary menu, and cart.
+ * Header: brand, navigation, and shopping tools.
  */
 function gj_storefront_render_header() {
 	$public = gj_storefront_public();
@@ -156,11 +281,12 @@ function gj_storefront_render_header() {
 	}
 
 	echo '</a>';
-	echo '<button type="button" class="gj-storefront-nav-toggle" data-gj-nav-toggle aria-controls="gj-navigation" aria-expanded="false">';
-	echo '<span class="screen-reader-text">' . esc_html__( 'Menu', 'garments-jewellery' ) . '</span>';
-	echo '<svg class="gj-storefront-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M4 7h16M4 12h16M4 17h16"/></svg>';
-	echo '</button>';
+
 	echo '<nav id="gj-navigation" class="gj-storefront-nav" aria-label="' . esc_attr__( 'Primary', 'garments-jewellery' ) . '">';
+	echo '<button type="button" class="gj-storefront-nav-close" data-gj-nav-close>';
+	gj_storefront_icon( 'close' );
+	echo '<span>' . esc_html__( 'Close menu', 'garments-jewellery' ) . '</span>';
+	echo '</button>';
 	wp_nav_menu(
 		array(
 			'theme_location' => 'primary',
@@ -170,15 +296,91 @@ function gj_storefront_render_header() {
 			'depth'          => 2,
 		)
 	);
+	if ( 'header' === gj_storefront_whatsapp_placement() ) {
+		gj_storefront_whatsapp_link( 'gj-storefront-nav-support' );
+	}
 	echo '</nav>';
+
+	echo '<div class="gj-storefront-tools">';
+	gj_storefront_search();
+	gj_storefront_account();
+	gj_storefront_saved_link();
 	gj_storefront_cart();
 	echo '</div>';
-	echo '<noscript><style>@media (max-width: 63.99rem){.gj-store .gj-storefront-nav{display:block;position:static}.gj-store .gj-storefront-nav-toggle{display:none}}</style></noscript>';
+
+	echo '<button type="button" class="gj-storefront-nav-toggle" data-gj-nav-toggle aria-controls="gj-navigation" aria-expanded="false">';
+	echo '<span class="screen-reader-text">' . esc_html__( 'Menu', 'garments-jewellery' ) . '</span>';
+	gj_storefront_icon( 'menu' );
+	echo '</button>';
+	echo '</div>';
+	echo '<noscript><style>@media (max-width: 63.99rem){.gj-store .gj-storefront-nav{display:block;position:static}.gj-store .gj-storefront-nav-toggle,.gj-store .gj-storefront-nav-close{display:none}}</style></noscript>';
 	echo '</header>';
 }
 
 /**
- * Footer menu and configured contact details.
+ * Product search disclosure. Native details, so it works without JavaScript.
+ */
+function gj_storefront_search() {
+	echo '<details class="gj-storefront-search">';
+	echo '<summary>';
+	echo '<span class="screen-reader-text">' . esc_html__( 'Search the shop', 'garments-jewellery' ) . '</span>';
+	gj_storefront_icon( 'search' );
+	echo '</summary>';
+	echo '<div class="gj-storefront-search-panel" id="gj-search">';
+	echo '<p class="gj-storefront-search-label">' . esc_html__( 'Search the shop', 'garments-jewellery' ) . '</p>';
+	if ( function_exists( 'get_product_search_form' ) ) {
+		get_product_search_form();
+	} elseif ( function_exists( 'get_search_form' ) ) {
+		get_search_form();
+	}
+	echo '</div></details>';
+}
+
+/**
+ * Account entry.
+ */
+function gj_storefront_account() {
+	$url = gj_storefront_account_url();
+	if ( '' === $url ) {
+		return;
+	}
+
+	$label = __( 'Account', 'garments-jewellery' );
+	if ( function_exists( 'is_user_logged_in' ) && is_user_logged_in() ) {
+		$label = __( 'My account', 'garments-jewellery' );
+	}
+
+	echo '<a class="gj-storefront-tool" href="' . esc_url( $url ) . '">';
+	gj_storefront_icon( 'account' );
+	echo '<span class="screen-reader-text">' . esc_html( $label ) . '</span>';
+	echo '</a>';
+}
+
+/**
+ * Saved items entry. Guests go to the account screen to sign in.
+ */
+function gj_storefront_saved_link() {
+	$url = gj_storefront_saved_url();
+	if ( '' === $url || ! function_exists( 'wc_get_page_permalink' ) ) {
+		return;
+	}
+
+	$logged_in = function_exists( 'is_user_logged_in' ) && is_user_logged_in();
+	$count     = $logged_in ? count( gj_storefront_saved_ids() ) : 0;
+	$label     = $logged_in
+		? __( 'Saved items', 'garments-jewellery' )
+		: __( 'Sign in to view saved items', 'garments-jewellery' );
+
+	echo '<a class="gj-storefront-tool gj-storefront-saved" href="' . esc_url( $url ) . '" aria-label="' . esc_attr( $label ) . '">';
+	gj_storefront_icon( 'heart' );
+	if ( $logged_in ) {
+		echo '<span>' . esc_html( (string) $count ) . '</span>';
+	}
+	echo '</a>';
+}
+
+/**
+ * Footer menu, information links, and configured contact details.
  */
 function gj_storefront_render_footer() {
 	$public  = gj_storefront_public();
@@ -186,6 +388,7 @@ function gj_storefront_render_footer() {
 	$tagline = isset( $public['tagline'] ) ? trim( (string) $public['tagline'] ) : '';
 	$contact = gj_storefront_contact( $public );
 	$year    = function_exists( 'date_i18n' ) ? date_i18n( 'Y' ) : gmdate( 'Y' );
+	$support = 'footer' === gj_storefront_whatsapp_placement() && function_exists( 'gj_whatsapp_url' ) && '' !== gj_whatsapp_url();
 
 	echo '<footer class="gj-storefront gj-storefront-footer" id="colophon">';
 	echo '<div class="gj-storefront-wrap gj-storefront-footer-grid">';
@@ -193,21 +396,25 @@ function gj_storefront_render_footer() {
 	echo '<p class="gj-storefront-footer-name">' . esc_html( $name ) . '</p>';
 	if ( '' !== $tagline ) {
 		echo '<p class="gj-storefront-footer-about">' . esc_html( $tagline ) . '</p>';
+	} else {
+		echo '<p class="gj-storefront-footer-about">' . esc_html__( 'Garments and jewellery.', 'garments-jewellery' ) . '</p>';
 	}
 	echo '</div>';
+
 	echo '<nav aria-label="' . esc_attr__( 'Footer', 'garments-jewellery' ) . '">';
+	echo '<h2 class="gj-storefront-kicker">' . esc_html__( 'Explore', 'garments-jewellery' ) . '</h2>';
 	wp_nav_menu(
 		array(
 			'theme_location' => 'footer',
 			'menu_class'     => 'gj-storefront-footer-menu',
 			'container'      => false,
-			'fallback_cb'    => false,
+			'fallback_cb'    => 'gj_storefront_footer_fallback',
 			'depth'          => 1,
 		)
 	);
 	echo '</nav>';
 
-	if ( '' !== $contact['email'] || '' !== $contact['phone'] || '' !== $contact['address'] || '' !== $contact['hours'] ) {
+	if ( '' !== $contact['email'] || '' !== $contact['phone'] || '' !== $contact['address'] || '' !== $contact['hours'] || $support ) {
 		echo '<div>';
 		echo '<h2 class="gj-storefront-kicker">' . esc_html__( 'Contact', 'garments-jewellery' ) . '</h2>';
 		echo '<ul class="gj-storefront-contact">';
@@ -223,6 +430,11 @@ function gj_storefront_render_footer() {
 		}
 		if ( '' !== $contact['hours'] ) {
 			echo '<li>' . esc_html( $contact['hours'] ) . '</li>';
+		}
+		if ( $support ) {
+			echo '<li>';
+			gj_storefront_whatsapp_link( 'gj-storefront-footer-support' );
+			echo '</li>';
 		}
 		echo '</ul></div>';
 	}
@@ -244,6 +456,53 @@ function gj_storefront_render_footer() {
 	}
 
 	echo '</footer>';
+}
+
+/**
+ * Fixed support link. It is not rendered on cart or checkout.
+ */
+function gj_storefront_render_whatsapp_corner() {
+	if ( 'corner' !== gj_storefront_whatsapp_placement() || gj_storefront_is_cart_or_checkout() ) {
+		return;
+	}
+
+	echo '<div class="gj-storefront gj-storefront-corner">';
+	gj_storefront_whatsapp_link( 'gj-storefront-corner-link' );
+	echo '</div>';
+}
+
+/**
+ * Published information pages for the footer.
+ *
+ * @return array<int, array<string, string>>
+ */
+function gj_storefront_info_links() {
+	$pages = array(
+		'about'           => __( 'About us', 'garments-jewellery' ),
+		'contact'         => __( 'Contact us', 'garments-jewellery' ),
+		'faqs'            => __( 'FAQs', 'garments-jewellery' ),
+		'shipping'        => __( 'Shipping and delivery', 'garments-jewellery' ),
+		'returns'         => __( 'Returns and exchanges', 'garments-jewellery' ),
+		'size-guide'      => __( 'Size guide', 'garments-jewellery' ),
+		'product-care'    => __( 'Product care', 'garments-jewellery' ),
+		'payment-methods' => __( 'Payment methods', 'garments-jewellery' ),
+		'privacy'         => __( 'Privacy policy', 'garments-jewellery' ),
+		'terms'           => __( 'Terms and conditions', 'garments-jewellery' ),
+	);
+
+	$links = array();
+	foreach ( $pages as $slug => $label ) {
+		$url = gj_storefront_published_page_url( $slug );
+		if ( '' === $url ) {
+			continue;
+		}
+		$links[] = array(
+			'url'   => $url,
+			'label' => $label,
+		);
+	}
+
+	return $links;
 }
 
 /**
@@ -276,239 +535,6 @@ function gj_storefront_contact( $public ) {
 }
 
 /**
- * Hero.
- *
- * @param array<string, mixed> $public Public config.
- */
-function gj_storefront_render_hero( $public ) {
-	$name    = gj_storefront_brand_name( $public );
-	$tagline = isset( $public['tagline'] ) ? trim( (string) $public['tagline'] ) : '';
-
-	echo '<section class="gj-storefront-hero" aria-labelledby="gj-hero-title">';
-	echo '<div class="gj-storefront-wrap gj-storefront-hero-copy">';
-	echo '<p class="gj-storefront-kicker">' . esc_html__( 'Current edit', 'garments-jewellery' ) . '</p>';
-	echo '<h1 id="gj-hero-title">' . esc_html( $name ) . '</h1>';
-	if ( '' !== $tagline ) {
-		echo '<p class="gj-storefront-lede">' . esc_html( $tagline ) . '</p>';
-	}
-	echo '<div class="gj-storefront-actions">';
-	echo '<a class="gj-storefront-button" href="#gj-new-arrivals">' . esc_html__( 'Shop new arrivals', 'garments-jewellery' ) . '</a>';
-	echo '<a class="gj-storefront-button gj-storefront-button-ghost" href="#gj-categories">' . esc_html__( 'View categories', 'garments-jewellery' ) . '</a>';
-	echo '</div></div></section>';
-}
-
-/**
- * Garments and jewellery panels.
- */
-function gj_storefront_render_categories() {
-	echo '<section class="gj-storefront-section" id="gj-categories" aria-labelledby="gj-categories-title">';
-	echo '<div class="gj-storefront-wrap">';
-	echo '<p class="gj-storefront-kicker">' . esc_html__( 'Collections', 'garments-jewellery' ) . '</p>';
-	echo '<h2 id="gj-categories-title">' . esc_html__( 'Garments and jewellery', 'garments-jewellery' ) . '</h2>';
-	echo '<div class="gj-storefront-cats">';
-	gj_storefront_category_panel( array( 'garments' ), __( 'Garments', 'garments-jewellery' ) );
-	gj_storefront_category_panel( array( 'jewellery', 'jewelry' ), __( 'Jewellery', 'garments-jewellery' ) );
-	echo '</div></div></section>';
-}
-
-/**
- * One category panel.
- *
- * @param string[] $slugs Candidate slugs.
- * @param string   $title Visible title.
- */
-function gj_storefront_category_panel( $slugs, $title ) {
-	$term = gj_storefront_category( $slugs );
-	$url  = '';
-	$text = '';
-	$image_id = 0;
-
-	if ( $term instanceof WP_Term ) {
-		$link = get_term_link( $term );
-		if ( ! is_wp_error( $link ) ) {
-			$url = $link;
-		}
-		$text     = trim( wp_strip_all_tags( term_description( $term ) ) );
-		$image_id = absint( get_term_meta( $term->term_id, 'thumbnail_id', true ) );
-	}
-
-	$class = 'gj-storefront-cat' . ( $image_id ? ' gj-storefront-cat-image' : '' );
-	if ( '' !== $url ) {
-		echo '<a class="' . esc_attr( $class ) . '" href="' . esc_url( $url ) . '">';
-	} else {
-		echo '<article class="' . esc_attr( $class ) . '">';
-	}
-
-	if ( $image_id ) {
-		echo wp_get_attachment_image(
-			$image_id,
-			'large',
-			false,
-			array(
-				'class'    => 'gj-storefront-cat-img',
-				'alt'      => '',
-				'loading'  => 'lazy',
-				'decoding' => 'async',
-			)
-		);
-	}
-
-	echo '<span class="gj-storefront-cat-body">';
-	echo '<h3>' . esc_html( $title ) . '</h3>';
-	if ( '' !== $text ) {
-		echo '<p>' . esc_html( $text ) . '</p>';
-	} elseif ( '' === $url ) {
-		echo '<p>' . esc_html__( 'This category is not in the catalogue yet.', 'garments-jewellery' ) . '</p>';
-	}
-	if ( '' !== $url ) {
-		echo '<span class="gj-storefront-cat-action">' . esc_html__( 'View collection', 'garments-jewellery' ) . '</span>';
-	}
-	echo '</span>';
-	echo '' !== $url ? '</a>' : '</article>';
-}
-
-/**
- * Latest published products.
- */
-function gj_storefront_render_arrivals() {
-	$shop = gj_storefront_shop_url();
-	echo '<section class="gj-storefront-section gj-storefront-band" id="gj-new-arrivals" aria-labelledby="gj-arrivals-title">';
-	echo '<div class="gj-storefront-wrap">';
-	echo '<div class="gj-storefront-head">';
-	echo '<div><p class="gj-storefront-kicker">' . esc_html__( 'Just added', 'garments-jewellery' ) . '</p>';
-	echo '<h2 id="gj-arrivals-title">' . esc_html__( 'New arrivals', 'garments-jewellery' ) . '</h2></div>';
-	if ( '' !== $shop ) {
-		echo '<a class="gj-storefront-text-link" href="' . esc_url( $shop ) . '">' . esc_html__( 'View the shop', 'garments-jewellery' ) . '</a>';
-	}
-	echo '</div>';
-	gj_storefront_products(
-		array(
-			'status'     => 'publish',
-			'visibility' => 'visible',
-			'limit'      => 4,
-			'orderby'    => 'date',
-			'order'      => 'DESC',
-		)
-	);
-	echo '</div></section>';
-}
-
-/**
- * Products flagged as featured in WooCommerce.
- */
-function gj_storefront_render_featured() {
-	echo '<section class="gj-storefront-section" id="gj-featured" aria-labelledby="gj-featured-title">';
-	echo '<div class="gj-storefront-wrap">';
-	echo '<p class="gj-storefront-kicker">' . esc_html__( 'Selected', 'garments-jewellery' ) . '</p>';
-	echo '<h2 id="gj-featured-title">' . esc_html__( 'Featured', 'garments-jewellery' ) . '</h2>';
-	echo '<p class="gj-storefront-lede">' . esc_html__( 'A short selection from the catalogue.', 'garments-jewellery' ) . '</p>';
-	gj_storefront_products(
-		array(
-			'status'     => 'publish',
-			'visibility' => 'visible',
-			'featured'   => true,
-			'limit'      => 4,
-			'orderby'    => 'date',
-			'order'      => 'DESC',
-		)
-	);
-	echo '</div></section>';
-}
-
-/**
- * Delivery, hours, and payment notes from config.
- *
- * @param array<string, mixed> $public Public config.
- */
-function gj_storefront_render_benefits( $public ) {
-	$items = array(
-		array(
-			__( 'Delivery', 'garments-jewellery' ),
-			gj_storefront_fact( $public, 'store', 'shippingNote' ),
-		),
-		array(
-			__( 'Hours', 'garments-jewellery' ),
-			gj_storefront_fact( $public, 'business', 'hours' ),
-		),
-		array(
-			__( 'Payment', 'garments-jewellery' ),
-			gj_storefront_fact( $public, 'store', 'codDescription' ),
-		),
-	);
-
-	$visible = array();
-	foreach ( $items as $item ) {
-		if ( '' !== $item[1] ) {
-			$visible[] = $item;
-		}
-	}
-
-	if ( array() === $visible ) {
-		return;
-	}
-
-	echo '<section class="gj-storefront-section gj-storefront-band" id="gj-benefits" aria-labelledby="gj-benefits-title">';
-	echo '<div class="gj-storefront-wrap">';
-	echo '<h2 id="gj-benefits-title" class="screen-reader-text">' . esc_html__( 'Shopping notes', 'garments-jewellery' ) . '</h2>';
-	echo '<ul class="gj-storefront-benefits">';
-	foreach ( $visible as $item ) {
-		echo '<li><h3>' . esc_html( $item[0] ) . '</h3><p>' . esc_html( $item[1] ) . '</p></li>';
-	}
-	echo '</ul></div></section>';
-}
-
-/**
- * Native WooCommerce product loop.
- *
- * @param array<string, mixed> $query_args Product query.
- */
-function gj_storefront_products( $query_args ) {
-	if ( ! function_exists( 'wc_get_products' ) || ! function_exists( 'wc_get_template_part' ) ) {
-		echo '<p class="gj-storefront-note">' . esc_html__( 'Products are listed here when WooCommerce is active.', 'garments-jewellery' ) . '</p>';
-		return;
-	}
-
-	$products = wc_get_products( $query_args );
-	if ( empty( $products ) ) {
-		echo '<p class="gj-storefront-note">' . esc_html__( 'No products are published in this section yet.', 'garments-jewellery' ) . '</p>';
-		return;
-	}
-
-	if ( function_exists( 'wc_set_loop_prop' ) ) {
-		wc_set_loop_prop( 'columns', 4 );
-	}
-
-	echo '<div class="woocommerce">';
-	if ( function_exists( 'woocommerce_product_loop_start' ) ) {
-		woocommerce_product_loop_start();
-	} else {
-		echo '<ul class="products gj-storefront-loop columns-4">';
-	}
-
-	foreach ( $products as $product ) {
-		if ( ! is_object( $product ) || ! method_exists( $product, 'get_id' ) ) {
-			continue;
-		}
-		$post_object = get_post( $product->get_id() );
-		if ( ! $post_object instanceof WP_Post ) {
-			continue;
-		}
-		$GLOBALS['post'] = $post_object; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-		setup_postdata( $post_object );
-		wc_get_template_part( 'content', 'product' );
-	}
-
-	wp_reset_postdata();
-
-	if ( function_exists( 'woocommerce_product_loop_end' ) ) {
-		woocommerce_product_loop_end();
-	} else {
-		echo '</ul>';
-	}
-	echo '</div>';
-}
-
-/**
  * Cart link. Omitted when WooCommerce is inactive.
  */
 function gj_storefront_cart() {
@@ -531,12 +557,27 @@ function gj_storefront_cart() {
 	);
 
 	echo '<a class="gj-storefront-cart" href="' . esc_url( wc_get_cart_url() ) . '" aria-label="' . esc_attr( $label ) . '">';
-	echo '<svg class="gj-storefront-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">';
-	echo '<path fill="none" stroke="currentColor" stroke-width="1.5" d="M6 7h12l-1 13H7L6 7z"/>';
-	echo '<path fill="none" stroke="currentColor" stroke-width="1.5" d="M9 7V6a3 3 0 0 1 6 0v1"/>';
-	echo '</svg>';
+	gj_storefront_icon( 'bag' );
 	echo '<span>' . esc_html( (string) $count ) . '</span>';
 	echo '</a>';
+}
+
+/**
+ * Replace the cart link after WooCommerce refreshes fragments.
+ *
+ * @param array<string, string> $fragments Cart fragments.
+ * @return array<string, string>
+ */
+function gj_storefront_cart_fragment( $fragments ) {
+	if ( ! is_array( $fragments ) ) {
+		return array();
+	}
+
+	ob_start();
+	gj_storefront_cart();
+	$fragments['a.gj-storefront-cart'] = (string) ob_get_clean();
+
+	return $fragments;
 }
 
 /**
@@ -565,6 +606,21 @@ function gj_storefront_menu_fallback() {
 	$shop = gj_storefront_shop_url();
 	if ( '' !== $shop ) {
 		echo '<li><a href="' . esc_url( $shop ) . '">' . esc_html__( 'Shop', 'garments-jewellery' ) . '</a></li>';
+	}
+	echo '</ul>';
+}
+
+/**
+ * Footer fallback when the location has no menu yet.
+ */
+function gj_storefront_footer_fallback() {
+	echo '<ul class="gj-storefront-footer-menu">';
+	$shop = gj_storefront_shop_url();
+	if ( '' !== $shop ) {
+		echo '<li><a href="' . esc_url( $shop ) . '">' . esc_html__( 'Shop', 'garments-jewellery' ) . '</a></li>';
+	}
+	foreach ( gj_storefront_info_links() as $link ) {
+		echo '<li><a href="' . esc_url( $link['url'] ) . '">' . esc_html( $link['label'] ) . '</a></li>';
 	}
 	echo '</ul>';
 }

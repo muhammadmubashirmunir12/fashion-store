@@ -30,16 +30,7 @@ class FS_Catalogue_Storefront {
 		add_action( 'woocommerce_before_shop_loop', array( __CLASS__, 'render_filters_action' ), 15 );
 		add_action( 'woocommerce_no_products_found', array( __CLASS__, 'render_filters_action' ), 5 );
 		add_filter( 'render_block', array( __CLASS__, 'prepend_filters_to_collection' ), 10, 2 );
-		add_filter( 'woocommerce_product_related_posts_relate_by_category', '__return_true' );
-		add_filter( 'woocommerce_product_related_posts_relate_by_tag', '__return_true' );
-		add_filter(
-			'woocommerce_output_related_products_args',
-			static function ( $args ) {
-				$args['posts_per_page'] = 4;
-				$args['columns']        = 4;
-				return $args;
-			}
-		);
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_discovery' ) );
 	}
 
 	/**
@@ -69,6 +60,70 @@ class FS_Catalogue_Storefront {
 		if ( wp_script_is( 'wc-price-slider', 'registered' ) ) {
 			wp_enqueue_script( 'wc-price-slider' );
 		}
+	}
+
+	/**
+	 * Loads swatch, wishlist, preview, and badge styles on catalogue views.
+	 */
+	public static function enqueue_discovery() {
+		if ( ! self::discovery_needed() ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			'fs-catalogue',
+			plugins_url( 'assets/catalogue.css', FS_CATALOGUE_FILE ),
+			array(),
+			FS_CATALOGUE_VERSION
+		);
+
+		wp_enqueue_script(
+			'fs-catalogue',
+			plugins_url( 'assets/catalogue.js', FS_CATALOGUE_FILE ),
+			array( 'jquery' ),
+			FS_CATALOGUE_VERSION,
+			true
+		);
+
+		wp_localize_script(
+			'fs-catalogue',
+			'fsCatalogue',
+			array(
+				'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
+				'previewAction' => 'fs_catalogue_preview',
+				'i18n'          => array(
+					'save'        => __( 'Save', 'fashion-store-catalogue' ),
+					'saved'       => __( 'Saved', 'fashion-store-catalogue' ),
+					'remove'      => __( 'Remove', 'fashion-store-catalogue' ),
+					'view'        => __( 'View product', 'fashion-store-catalogue' ),
+					'close'       => __( 'Close', 'fashion-store-catalogue' ),
+					'loading'     => __( 'Loading product', 'fashion-store-catalogue' ),
+					'unavailable' => __( 'That product is not available.', 'fashion-store-catalogue' ),
+					'larger'      => __( 'Larger image', 'fashion-store-catalogue' ),
+					'sale'        => __( 'Sale', 'fashion-store-catalogue' ),
+					'addToCart'   => __( 'Add to cart', 'fashion-store-catalogue' ),
+					'choose'      => __( 'Choose size and colour on the product page.', 'fashion-store-catalogue' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Whether this request needs discovery assets.
+	 *
+	 * @return bool
+	 */
+	private static function discovery_needed() {
+		if ( function_exists( 'is_woocommerce' ) && ( is_woocommerce() || is_cart() ) ) {
+			return true;
+		}
+
+		if ( ! is_singular() ) {
+			return false;
+		}
+
+		$post = get_post();
+		return $post instanceof WP_Post && has_shortcode( $post->post_content, 'fs_catalogue_wishlist' );
 	}
 
 	/**

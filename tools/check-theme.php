@@ -175,6 +175,7 @@ $lint_roots = array(
 	$root . '/tools',
 	$root . '/wp-content/plugins/fs-checkout',
 	$root . '/wp-content/plugins/fashion-store-catalogue',
+	$root . '/wp-content/plugins/fs-operations',
 );
 foreach ( $lint_roots as $lint_root ) {
 	$lint_files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $lint_root, FilesystemIterator::SKIP_DOTS ) );

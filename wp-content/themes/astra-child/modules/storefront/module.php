@@ -14,7 +14,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once GJ_THEME_DIR . '/modules/storefront/includes/settings.php';
+require_once GJ_THEME_DIR . '/modules/storefront/includes/icons.php';
 require_once GJ_THEME_DIR . '/modules/storefront/includes/render.php';
+require_once GJ_THEME_DIR . '/modules/storefront/includes/products.php';
+require_once GJ_THEME_DIR . '/modules/storefront/includes/home.php';
 
 /**
  * Register storefront hooks.
@@ -24,9 +28,22 @@ function gj_storefront_register() {
 
 	add_action( 'wp_enqueue_scripts', 'gj_storefront_enqueue_assets', $priority );
 	add_action( 'wp', 'gj_storefront_prepare_chrome', $priority );
+	add_action( 'wp_footer', 'gj_storefront_render_whatsapp_corner', $priority );
+	add_action( 'customize_register', 'gj_storefront_customize' );
+	add_action( 'init', 'gj_storefront_register_saved_endpoint', $priority );
+	add_action( 'wp_loaded', 'gj_storefront_flush_saved_endpoint', $priority );
 	add_filter( 'body_class', 'gj_storefront_body_class', $priority );
 	add_filter( 'woocommerce_post_class', 'gj_storefront_product_class', $priority );
 	add_filter( 'woocommerce_product_loop_start', 'gj_storefront_loop_start', $priority );
+	add_filter( 'woocommerce_get_query_vars', 'gj_storefront_query_vars', $priority );
+	add_filter( 'woocommerce_account_menu_items', 'gj_storefront_account_menu', $priority );
+	add_filter( 'woocommerce_add_to_cart_fragments', 'gj_storefront_cart_fragment', $priority );
+	add_filter( 'woocommerce_output_related_products_args', 'gj_storefront_related_args', $priority );
+	add_action( 'woocommerce_account_saved_endpoint', 'gj_storefront_render_saved' );
+	add_action( 'template_redirect', 'gj_storefront_handle_saved', $priority );
+	add_action( 'woocommerce_before_shop_loop_item', 'gj_storefront_card_save', 5 );
+	add_action( 'woocommerce_single_product_summary', 'gj_storefront_single_save', 35 );
+	add_action( 'woocommerce_single_product_summary', 'gj_storefront_render_guides', 36 );
 }
 
 /**
@@ -34,11 +51,16 @@ function gj_storefront_register() {
  */
 function gj_storefront_enqueue_assets() {
 	$style = gj_module_path( 'storefront' ) . '/assets/style.css';
+	$deps  = array( 'gj-child' );
+	if ( function_exists( 'wp_style_is' ) && wp_style_is( 'woocommerce-general', 'registered' ) ) {
+		$deps[] = 'woocommerce-general';
+	}
+
 	if ( is_readable( $style ) ) {
 		wp_enqueue_style(
 			'gj-storefront',
 			gj_module_uri( 'storefront' ) . '/assets/style.css',
-			array( 'gj-child' ),
+			$deps,
 			gj_asset_version( $style )
 		);
 	}
@@ -66,27 +88,47 @@ function gj_storefront_prepare_chrome() {
 }
 
 /**
- * Let the homepage run outside Astra's content width.
+ * Mark the front page, catalogue, and product views.
  *
  * @param string[] $classes Body classes.
  * @return string[]
  */
 function gj_storefront_body_class( $classes ) {
+	if ( ! is_array( $classes ) ) {
+		$classes = array();
+	}
+
 	if ( function_exists( 'is_front_page' ) && is_front_page() && ( ! function_exists( 'is_shop' ) || ! is_shop() ) ) {
 		$classes[] = 'gj-front';
+	}
+
+	if ( function_exists( 'is_woocommerce' ) && ( is_shop() || is_product_taxonomy() ) ) {
+		$classes[] = 'gj-catalog';
+	}
+
+	if ( function_exists( 'is_product' ) && is_product() ) {
+		$classes[] = 'gj-product';
 	}
 
 	return $classes;
 }
 
 /**
- * Product-card class. Checkout lines are not restyled.
+ * Product-card class on catalogue lists. The product page and checkout are left alone.
  *
  * @param string[] $classes Product classes.
  * @return string[]
  */
 function gj_storefront_product_class( $classes ) {
+	if ( ! is_array( $classes ) ) {
+		$classes = array();
+	}
+
 	if ( function_exists( 'is_checkout' ) && is_checkout() ) {
+		return $classes;
+	}
+
+	if ( function_exists( 'wc_get_loop_prop' ) && null === wc_get_loop_prop( 'total', null ) ) {
 		return $classes;
 	}
 

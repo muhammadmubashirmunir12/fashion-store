@@ -1,50 +1,39 @@
 # Feature matrix
 
-Classes: EXISTING, CONFIGURATION REQUIRED, IMPLEMENTATION REQUIRED, BLOCKED, NOT APPLICABLE.
+Classes after the integrated release-candidate run: PASS, IMPLEMENTED BUT UNVERIFIED, INCOMPLETE, BLOCKED, NOT APPLICABLE.
 
-A switch of `no` or an empty value means the control is hidden. Existing behaviour is not switched off.
+`features.swatches`, `features.wishlist`, `features.recently_viewed`, and `features.quick_preview` are `yes`. Catalogue output checks those switches. A value of `no` hides that control.
 
-| Feature | Class | Owner | Implementation | Default |
-| --- | --- | --- | --- | --- |
-| Categories and attributes | EXISTING | A | Catalogue installer | On |
-| Shop search and size, colour, material, price filters | EXISTING | A | Catalogue storefront widgets | On when `fs_catalogue_show_filters` is yes |
-| Product gallery zoom | EXISTING | A | WooCommerce gallery support | On |
-| Simple and variable products, stock, out-of-stock block | EXISTING | A | WooCommerce | On |
-| Demonstration CSV | EXISTING | A | Import file only. It does not publish products | Not imported on a public shop |
-| Colour and size swatches | IMPLEMENTATION REQUIRED | A | Buttons beside the native selects. Selects remain | `features.swatches` = no |
-| Size guide | IMPLEMENTATION REQUIRED | A | Tab or link, hidden when `features.size_guide` is empty | Empty |
-| Wishlist | IMPLEMENTATION REQUIRED | A | Local storage for guests, user meta for accounts. No service | `features.wishlist` = no |
-| Recently viewed | IMPLEMENTATION REQUIRED | A | Browser storage, four products, no personal data | `features.recently_viewed` = no |
-| Quick preview | IMPLEMENTATION REQUIRED | A | Local dialog using the product summary. No remote script | `features.quick_preview` = no |
-| Related products | EXISTING | WooCommerce | Native related products | On |
-| Guest checkout | EXISTING | B | Checkout plugin | On |
-| Cash on Delivery | EXISTING | B | WooCommerce gateway, described by config | On |
-| Pakistan address and phone checks, honeypot, rate limit | EXISTING | B | Checkout plugin | On |
-| City and province delivery rates | EXISTING | B | `fs_pk_delivery`. Blank cost adds no rate | Prices CONFIGURATION REQUIRED |
-| Order confirmation page | EXISTING | B | Checkout plugin | On |
-| WhatsApp on product, cart, and thank-you | EXISTING | B | `wa.me` link | Hidden until `whatsapp_number` is set |
-| Customer accounts and order history | EXISTING | B | WooCommerce My Account | Guest checkout stays on |
-| Order again | EXISTING | B | WooCommerce account action | Available to logged-in customers |
-| Coupons | CONFIGURATION REQUIRED | B | WooCommerce coupons. B does not invent codes | No coupons until the owner creates one |
-| Product reviews | CONFIGURATION REQUIRED | B | WooCommerce setting | Leave the current WooCommerce setting |
-| Public tracking by order number alone | BLOCKED | B | Privacy risk on a shared computer | Do not build |
-| Card or wallet payment | NOT APPLICABLE | B | Prohibited | Off |
-| Order email | BLOCKED | B | Host PHP `mail()` does not deliver | Orders save. SMTP is an owner setup |
-| Header, hero, categories, new arrivals, featured, benefits | EXISTING | E | Storefront module | On. Featured is empty when no product is featured |
-| Narrow and wide layout | EXISTING | E | Storefront CSS | On. E may tighten it without a new theme |
-| About, Contact, Shipping, Returns, Privacy | IMPLEMENTATION REQUIRED | E | Render `gj_config()` only | Hidden while those fields are empty |
-| FAQ | IMPLEMENTATION REQUIRED | E | List from `features.faqs` | Hidden while the list is empty |
-| Contact form plugin | NOT APPLICABLE | E | mailto and WhatsApp only | Off |
-| Catalogue and checkout settings screens | EXISTING | A and B | Each plugin's own screen | On |
-| Meta description | IMPLEMENTATION REQUIRED | D | One tag when `features.seo_description` is set | Hidden |
-| Analytics | BLOCKED | D | Waiting for an owner measurement id | No script in the repository |
-| Courier tracking number | IMPLEMENTATION REQUIRED | D | Admin field on the order in `fs-store-ops` | Empty until the owner types it |
-| Sales reports | EXISTING | D | WooCommerce order list and export | On. Do not add a reporting plugin |
-| Email campaigns | NOT APPLICABLE | D | No marketing service | Off |
-| Theme contract tests and checkout pure tests | EXISTING | C | `tools/check-theme.php`, `fs-checkout/tests` | Run before hand-off |
-| Packaging and file-size gate | EXISTING | C | `tools/package-release.ps1` | Required before a host test |
-| Accessibility and performance checks | IMPLEMENTATION REQUIRED | C | Checks and budget. Fixes stay with the screen owner | Gate, not a new plugin |
-| Recovery point | EXISTING | C | Tag `pre-phase5` | Use it to leave Phase 5 |
+| Feature | Class | Evidence |
+| --- | --- | --- |
+| Premium storefront | PASS | Homepage at `http://127.0.0.1:8082/` returned the hero, collections, arrivals, and the operations kicker `Release candidate`. Mobile menu opened at 390px. |
+| Product filters and sorting | PASS | Shop HTML includes `fs-catalogue-filters` and `orderby`. Gold filter URL returned HTTP 200. |
+| Swatches | PASS | Ring page includes `fs-catalogue-swatch` and the variation form. Hidden when `features.swatches` is `no`. |
+| Wishlist | PASS | Guest product page shows one Save button. Signed-in shoppers use the account saved list. Hidden when `features.wishlist` is `no`. |
+| Recently viewed | PASS | A second product view in the same browser session printed the recently viewed markup. The catalogue option and `features.recently_viewed` can turn it off. |
+| Quick preview | IMPLEMENTED BUT UNVERIFIED | Homepage cards include the preview button, and `features.quick_preview` can hide it. The dialog was not opened in the browser. |
+| Size guides | PASS | Product page links to the published size-guide page. |
+| Product care | PASS | Product page links to the published product-care page. |
+| Customer reviews | IMPLEMENTED BUT UNVERIFIED | WooCommerce reviews are enabled from the catalogue admin action. No review was submitted in this run. |
+| Customer accounts | PASS | Customer `rcshopper` signed in. My Account returned HTTP 200. |
+| Guest checkout | PASS | Order 337, guest, cash on delivery, PKR 1,300 (earrings 1,000 plus Lahore 300), status processing. Thank-you page HTTP 200. |
+| Registered checkout | PASS | Order 470, user 2, cash on delivery, PKR 1,300, status processing. |
+| Coupons | PASS | Store test rejected an unknown code and applied a real test coupon, then removed that coupon. No public coupon is configured. |
+| Free shipping | PASS | Store test applied the threshold and restored the zone charge underneath it. The saved threshold on the release candidate is empty, so the feature is off until the owner sets one. |
+| Cash on delivery | PASS | Offered and used for orders 337 and 470. |
+| Optional bank transfer | PASS | Stays off until a verified account is saved. The store test enabled a fixture account, confirmed the gateway, then cleared it. The release candidate is back to off. |
+| WhatsApp | PASS | The number is empty, and the homepage contains no `wa.me` link. One number remains in `fs_checkout_settings`. |
+| Order tracking | PASS | `/order-tracking/` returned HTTP 200. Store test accepted the matching email and key and rejected the wrong email and key. |
+| Courier tracking | IMPLEMENTED BUT UNVERIFIED | Order screen fields and customer display are in `fs-operations`. No courier was saved on order 337 or 470. |
+| Business administration | PASS | WooCommerce, catalogue, checkout, and operations plugins activated. Promotional kicker was saved in `gj_operations_settings` and printed on the homepage. |
+| SEO | IMPLEMENTED BUT UNVERIFIED | Front page printed Organization and WebSite JSON-LD and social tags. No owner meta description was saved. |
+| Marketing consent | PASS | Operations tests keep tags unloaded until the owner approves an id and the visitor consents. No id is configured, so no marketing script is printed. |
+| Business and policy pages | BLOCKED | About, FAQ, privacy, size guide, care, and payment pages are published. Contact, shipping, returns, and terms stay drafts until the owner supplies the missing facts. |
+| Card or wallet payment | NOT APPLICABLE | Prohibited. Cash on delivery is the gateway. |
+| Order email | BLOCKED | The isolated site stubs `wp_mail`. InfinityFree PHP `mail()` does not deliver. SMTP is an owner setup. |
+| Public tracking by order number alone | NOT APPLICABLE | Lookup requires the order number, billing email, and order key. |
+| Email campaigns | NOT APPLICABLE | No marketing service. |
+| Contact form plugin | NOT APPLICABLE | No form plugin. |
 
 ## Hosting notes that change the design
 

@@ -76,7 +76,8 @@ function Write-ForwardSlashZip {
 $packages = @(
     @{ Name = 'astra-child'; Path = Join-Path $root 'wp-content\themes\astra-child' },
     @{ Name = 'fs-checkout'; Path = Join-Path $root 'wp-content\plugins\fs-checkout' },
-    @{ Name = 'fashion-store-catalogue'; Path = Join-Path $root 'wp-content\plugins\fashion-store-catalogue' }
+    @{ Name = 'fashion-store-catalogue'; Path = Join-Path $root 'wp-content\plugins\fashion-store-catalogue' },
+    @{ Name = 'fs-operations'; Path = Join-Path $root 'wp-content\plugins\fs-operations' }
 )
 
 $failed = $false

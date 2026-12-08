@@ -1,6 +1,6 @@
 # Catalogue verification checklist
 
-Automated checks were run in the project folder on 28 November 2026. Shop checks need a WordPress site with WooCommerce. This workspace does not have one, so those rows are still open.
+Automated checks were run in the project folder on 8 December 2026. Shop checks need a WordPress site with WooCommerce. This workspace does not have one, so those rows are still open.
 
 ## Automated checks
 
@@ -23,12 +23,15 @@ Automated checks were run in the project folder on 28 November 2026. Shop checks
 | The scheduled sample sale ends after it starts | Pass |
 | Upsells and cross-sells point at simple or variable SKUs in the same file | Pass |
 | `meta:fs_catalogue_data` is `demonstration` on every sample row | Pass |
-| PHP `php -l` syntax check | Not run. `php` is not installed on this machine. |
+| Fabric, care, and size-guide meta columns exist and are empty on every sample row | Pass |
+| Offline catalogue checks in `tools/check-catalogue.php` | Pass when that command exits 0 |
+| PHP `php -l` syntax check | Run `php tools/check-theme.php` from the repository root. It lints this plugin. |
 
 Regenerate and repeat the CSV checks with:
 
 ```powershell
 powershell -NoProfile -File wp-content\plugins\fashion-store-catalogue\tools\New-CatalogueCsv.ps1
+php wp-content\plugins\fashion-store-catalogue\tools\check-catalogue.php
 ```
 
 The script overwrites both CSV files. Run it before you edit the sample by hand, or it will replace those edits.
@@ -61,6 +64,20 @@ The script overwrites both CSV files. Run it before you edit the sample by hand,
 - [ ] Related products on a published product are other published products from the same category or tag.
 - [ ] An upsell appears on the product page.
 - [ ] A cross-sell appears in the cart.
+- [ ] The shop sort list still offers menu order, popularity, rating, latest, and both price directions, and also offers name A to Z and Z to A.
+- [ ] A variable product still changes price and stock when a variation is chosen from the dropdown.
+- [ ] Size and colour buttons select the same value as the dropdown. With JavaScript off, the dropdown still submits the variation.
+- [ ] A colour with no hex value shows its name and no coloured chip.
+- [ ] A product with no fabric, care, or size-guide text does not show those headings.
+- [ ] After a garment size guide is saved on the product, that text appears on the product and the shop default does not replace it.
+- [ ] Save adds a product only in this browser. The wishlist page shortcode `[fs_catalogue_wishlist]` can remove it. No wishlist request is sent to the shop.
+- [ ] Opening two products shows the earlier one under Recently viewed. Turning the catalogue checkbox off stops new cookie updates from this plugin.
+- [ ] Quick preview shows the public name and price. A variable product links to the product page instead of adding a variation from the dialog.
+- [ ] An out-of-stock product shows the text badge Out of stock. A product on sale still uses WooCommerce's sale flash.
+- [ ] The product gallery still zooms, opens the lightbox, and slides when the theme supports those features.
+- [ ] Reviews can be submitted on a published product after native reviews are on. No sample review exists.
+- [ ] Bulk edit of two products can set one care note, and a blank bulk care box leaves the other products unchanged.
+- [ ] Re-importing the demonstration file does not fill fabric, care, or size guides.
 
 ## Sample import, staging only
 

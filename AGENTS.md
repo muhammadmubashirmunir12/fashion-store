@@ -26,7 +26,7 @@ Read shared files. Do not reformat them. Do not implement another role's area. D
 | `wp-content/themes/astra-child/modules/checkout/` | B checkout | Frozen no-op |
 | `wp-content/themes/astra-child/modules/whatsapp/` | B checkout | Frozen no-op |
 | `DEPLOYMENT_GUIDE.md`, `TEST_PLAN.md`, `RELEASE_CHECKLIST.md`, `tools/qa/` | C release | Host limits, acceptance tests, packaging checks, recovery |
-| `wp-content/plugins/fs-store-ops/` | D operations | SEO text, analytics slot, courier tracking meta, admin report. Create this plugin only. Do not add a second admin plugin |
+| `wp-content/plugins/fs-operations/` | D operations | Fashion Store Operations. Option `gj_operations_settings`. Homepage copy through `gj_operations_homepage`. Courier meta `_gj_operations_courier` and `_gj_operations_tracking` |
 | `wp-content/themes/astra-child/modules/storefront/` | E storefront | Header, homepage sections, responsive presentation |
 | `wp-content/themes/astra-child/modules/content/` | E storefront | About, Contact, Shipping, Returns, Privacy, and FAQ |
 | `wp-content/themes/fashion-store/` | nobody | Removed. Do not recreate this second child theme |
@@ -119,11 +119,14 @@ Register theme-module hooks inside `gj_{role}_register()` at `gj_module_hook_pri
 | Fact | Source |
 | --- | --- |
 | Theme palette, public business text, and feature switches | `inc/config.php` through `gj_config()` |
-| Homepage copy | `modules/storefront/` and `gj_config()` |
+| Homepage copy | `modules/storefront/`. Non-empty lines from `gj_operations_homepage` replace the matching heading |
 | WhatsApp number and order-button text | `fs_checkout_settings` (`whatsapp_number`, `whatsapp_intro`) |
 | Delivery prices | `fs_checkout_settings` zones. A blank cost is not a free rate |
 | Categories and attributes | `fashion-store-catalogue` |
-| Courier tracking number | `fs-store-ops` order meta |
+| Courier name and tracking number | `fs-operations` order meta `_gj_operations_courier` and `_gj_operations_tracking` |
+| Guest order lookup | `fs-checkout` shortcode `[fs_order_tracking]` |
+| Guest wishlist | Catalogue browser list `[fs_catalogue_wishlist]` |
+| Signed-in saved products | Storefront account endpoint `saved` |
 
 ## Conflict rule
 

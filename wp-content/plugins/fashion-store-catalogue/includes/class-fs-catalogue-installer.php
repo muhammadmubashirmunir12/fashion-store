@@ -141,6 +141,7 @@ class FS_Catalogue_Installer {
 			'woocommerce_weight_unit'               => 'kg',
 			'woocommerce_dimension_unit'            => 'cm',
 			'woocommerce_enable_reviews'            => 'yes',
+			'woocommerce_enable_review_rating'      => 'yes',
 			'woocommerce_default_catalog_orderby'   => 'menu_order',
 		);
 	}

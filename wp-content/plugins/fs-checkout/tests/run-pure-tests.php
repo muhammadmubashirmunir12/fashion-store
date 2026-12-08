@@ -3,7 +3,7 @@
  * CLI checks for validation, delivery matching, and WhatsApp privacy.
  */
 
-if ('cli' !== php_sapi_name()) {
+if ( ! defined( 'ABSPATH' ) && 'cli' !== php_sapi_name() ) {
     exit;
 }
 
@@ -158,6 +158,106 @@ fs_assert(false !== strpos($text, 'Lawn suit'), 'public url text keeps the produ
 fs_assert(false === strpos($url, "\n"), 'newline is encoded in the url');
 fs_assert('' === fs_whatsapp_url('', $message), 'missing business number hides the link');
 fs_assert('' === fs_whatsapp_url('923001112233', ''), 'empty message hides the link');
+
+fs_assert(null === fs_free_shipping_threshold(''), 'blank free-delivery threshold stays off');
+fs_assert(null === fs_free_shipping_threshold('0'), 'zero threshold does not make every order free');
+fs_assert(null === fs_free_shipping_threshold('-5'), 'negative threshold is ignored');
+fs_assert(1000.0 === fs_free_shipping_threshold('1000'), 'positive threshold is kept');
+fs_assert(250.0 === fs_delivery_cost_for_subtotal(250, 999, 1000), 'below the threshold keeps the zone charge');
+fs_assert(0.0 === fs_delivery_cost_for_subtotal(250, 1000, 1000), 'reaching the threshold zeroes the matched charge');
+fs_assert(250.0 === fs_delivery_cost_for_subtotal(250, 5000, null), 'no threshold leaves the zone charge');
+fs_assert(800.0 === fs_package_merchandise_total(array('contents' => array(array('line_total' => 500), array('line_total' => 300)))), 'merchandise total adds line totals');
+
+$defaults = fs_checkout_default_settings();
+fs_assert('no' === $defaults['bacs_enabled'] && '' === $defaults['bacs_account_number'], 'bank transfer defaults off with no account');
+fs_assert(! fs_bacs_is_configured($defaults), 'default settings cannot enable bank transfer');
+$held = fs_checkout_sanitize_settings(
+    array(
+        'bacs_enabled'        => 'yes',
+        'bacs_verified'       => 'yes',
+        'bacs_bank_name'      => 'Example Bank',
+        'bacs_account_name'   => 'Shop Account',
+        'bacs_account_number' => '00000000',
+    )
+);
+fs_assert(! fs_bacs_is_configured($held), 'placeholder account stays disabled');
+$verified = fs_checkout_sanitize_settings(
+    array(
+        'bacs_enabled'        => 'yes',
+        'bacs_verified'       => 'no',
+        'bacs_bank_name'      => 'Habib Bank',
+        'bacs_account_name'   => 'Garments Jewellery',
+        'bacs_account_number' => 'PK12HABB000011223344',
+    )
+);
+fs_assert(! fs_bacs_is_configured($verified), 'unconfirmed account stays disabled');
+$ready = fs_checkout_sanitize_settings(
+    array(
+        'bacs_enabled'        => 'yes',
+        'bacs_verified'       => 'yes',
+        'bacs_bank_name'      => 'Habib Bank',
+        'bacs_account_name'   => 'Garments Jewellery',
+        'bacs_account_number' => 'PK12 HABB 000011223344',
+        'bacs_instructions'   => 'Use the order number.',
+    )
+);
+fs_assert(fs_bacs_is_configured($ready), 'confirmed merchant account can be enabled');
+fs_assert('PK12HABB000011223344' === $ready['bacs_account_number'], 'account number keeps only the characters the merchant entered');
+$preserved = fs_prepare_bacs_storage(
+    $defaults,
+    array(
+        'enabled'      => 'yes',
+        'title'        => 'Direct bank transfer',
+        'instructions' => 'Keep the existing note',
+    ),
+    array(
+        array(
+            'account_name'   => 'Existing',
+            'account_number' => 'PK99KEEP9999',
+            'bank_name'      => 'Keep Bank',
+        ),
+    )
+);
+fs_assert('no' === $preserved['settings']['enabled'], 'unverified bank transfer is forced off');
+fs_assert('Direct bank transfer' === $preserved['settings']['title'], 'existing bank title is preserved');
+fs_assert('Keep the existing note' === $preserved['settings']['instructions'], 'existing instructions stay until a verified account is saved');
+fs_assert('PK99KEEP9999' === $preserved['accounts'][0]['account_number'], 'disabling bank transfer does not invent or replace an account');
+$enabled = fs_prepare_bacs_storage($ready, array('enabled' => 'no', 'title' => ''), array());
+fs_assert('yes' === $enabled['settings']['enabled'], 'verified account enables the native gateway setting');
+fs_assert(1 === count($enabled['accounts']), 'only the verified account is written');
+fs_assert('Use the order number.' === $enabled['settings']['instructions'], 'merchant instructions are stored');
+$guest_off = fs_checkout_sanitize_settings(array('guest_checkout' => 'no', 'accounts_enabled' => 'no'));
+fs_assert('yes' === $guest_off['accounts_enabled'], 'closing guest checkout keeps account registration available');
+
+fs_assert(! fs_guest_can_track('a@example.com', 'b@example.com', 'wc_order_abcdefghij', 'wc_order_abcdefghij', '15', '15'), 'another email cannot track an order');
+fs_assert(! fs_guest_can_track('a@example.com', 'a@example.com', 'wc_order_abcdefghij', 'wc_order_zzzzzzzzzz', '15', '15'), 'a wrong order key cannot track an order');
+fs_assert(! fs_guest_can_track('a@example.com', 'a@example.com', 'wc_order_abcdefghij', 'wc_order_abcdefghij', '15', '16'), 'a wrong order number cannot track an order');
+fs_assert(fs_guest_can_track('A@Example.com', 'a@example.com', 'wc_order_abcdefghij', 'wc_order_abcdefghij', '15', '15'), 'matching email, key, and number can track');
+fs_assert(! fs_account_can_view_order(4, 9), 'another customer cannot open the account order');
+fs_assert(fs_account_can_view_order(9, 9), 'the customer can open their own order');
+fs_assert(! fs_account_can_view_order(0, 9), 'a guest session is not an account view');
+$view = fs_tracking_public_summary(
+    array(
+        'number'  => '15',
+        'status'  => 'Processing',
+        'date'    => '8 Dec 2026',
+        'total'   => 'Rs 1,000',
+        'payment' => 'Cash on Delivery',
+        'email'   => 'secret@example.com',
+        'phone'   => '03001234567',
+        'address' => 'House 12, Street 4',
+        'items'   => array(
+            array(
+                'name'     => 'Lawn suit',
+                'quantity' => 1,
+                'sku'      => 'HIDE-ME',
+            ),
+        ),
+    )
+);
+fs_assert(! isset($view['email']) && ! isset($view['phone']) && ! isset($view['address']), 'tracking view omits personal data');
+fs_assert('Lawn suit' === $view['items'][0]['name'] && 1 === $view['items'][0]['quantity'] && ! isset($view['items'][0]['sku']), 'tracking items keep name and quantity only');
+fs_assert(! fs_strings_match('short', 'much-longer-value'), 'different secret lengths do not match');
 
 if ($failed > 0) {
     fwrite(STDERR, "{$failed} failed\n");

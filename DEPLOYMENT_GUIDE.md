@@ -1,7 +1,7 @@
 # Deployment guide — InfinityFree
 
 **Owner:** Agent E (testing, security, and deployment)  
-**Date:** 28 November 2026  
+**Date:** 8 December 2026  
 **Applies to:** the garments and jewellery WordPress store (WooCommerce, Astra child theme, Cash on Delivery, WhatsApp links, PKR)  
 **This guide does not deploy the site.** Public upload waits for approval from the project director and the store owner.
 
@@ -112,7 +112,13 @@ Do not upload:
 - `wp-config.php`, database dumps, SMTP passwords
 - Demonstration product photos that the catalogue marked as non-distributable
 
-## 3a. Packages built on 28 November 2026
+## 3a. Packages on disk
+
+The zips in `dist/` were written on 28 November 2026. On 8 December 2026 they still did not contain the order-tracking class or the wishlist class. Do not upload them. QA does not build a replacement archive. When the architect runs `tools/package-release.ps1`, compare the new checksums with `dist/SHA256SUMS.txt` and scan the new zips before any upload.
+
+The 28 November sizes were `dist/astra-child.zip` 22551 bytes, `dist/fs-checkout.zip` 28228 bytes, and `dist/fashion-store-catalogue.zip` 29146 bytes. A later note that quotes a different size is stale until a new archive is actually built.
+
+## 3b. Earlier package notes
 
 `tools/qa/package-deployable.ps1` was run after the architecture landed. It writes forward-slash paths, which the WordPress uploader on Linux can extract. Every zip is far under the 10 MB cap.
 
@@ -165,10 +171,15 @@ Only after `RELEASE_CHECKLIST.md` is signed off and the director and owner have 
 
 ## 6. Rollback
 
+Do not run a restore against the local demonstration databases on ports 8080 and 8081. Those already hold test orders.
+
 1. Activate the parent Astra theme in wp-admin. The store keeps WooCommerce data.
 2. If the child theme took the site down, rename its folder over FTP to `<slug>.off` and reload. WordPress will fall back to a default theme.
 3. Restore the phpMyAdmin backup only if a bad import changed products or orders. Restoring an old database after real orders have arrived will delete those orders.
 4. Do not restore by uploading a full WordPress zip over FTP.
+5. A throwaway MariaDB drill lives in `tools/qa/isolated-backup.ps1`. It creates `fs-qa-mariadb-isolated`, dumps one seeded row, restores it, and deletes that container. It is not a backup of the shop.
+
+Password recovery stays on the WooCommerce lost-password form. It sends mail through WordPress. Until the owner connects an external SMTP account on port 587 with STARTTLS and a real message arrives, treat password recovery and order email as unproven. Do not install an SMTP plugin as part of an unapproved release. The owner checks WooCommerce → Orders on a schedule while mail is unproven.
 
 ## 7. Compatibility checks before upload
 
@@ -176,9 +187,9 @@ These are repository checks. They are not a substitute for a browser test on PHP
 
 | Check | How |
 | --- | --- |
-| Syntax | `php -l` on every custom PHP file. On 28 November 2026 the workstation had no PHP CLI, so this check stays BLOCKED until PHP is installed or the files are linted on another machine. |
+| Syntax | `php tools/check-theme.php`. On 8 December 2026 this passed on PHP 8.3.37 and on PHP 8.4.28. |
 | File caps | `package-deployable.ps1` |
-| Secrets | Search for `DB_PASSWORD`, `AUTH_KEY`, `BEGIN PRIVATE KEY`, SMTP passwords, and real customer exports |
+| Secrets | Search for database passwords, authentication salts, PEM private-key blocks, SMTP passwords, and real customer exports |
 | PHP 8.4 | No calls to removed PHP 8.4 behaviour, and no `each()`, `create_function()`, or utf8_encode/utf8_decode in custom code |
 | Host functions | No `exec`, `shell_exec`, `passthru`, `proc_open`, `set_time_limit`, or `sleep` in custom code |
 | Core integrity | The diff contains no edits under a bundled `wordpress/` or `woocommerce/` core tree |

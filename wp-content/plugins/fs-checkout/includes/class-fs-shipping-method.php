@@ -84,8 +84,11 @@ class FS_Shipping_Pakistan extends WC_Shipping_Method {
             return;
         }
 
-        $contents = isset($package['contents']) && is_array($package['contents']) ? array_keys($package['contents']) : array();
-        $hash     = md5((string) wp_json_encode(array($destination, $contents)));
+        $subtotal  = fs_package_merchandise_total($package);
+        $threshold = fs_free_shipping_threshold(isset($settings['free_shipping_threshold']) ? $settings['free_shipping_threshold'] : '');
+        $cost      = fs_delivery_cost_for_subtotal($match['cost'], $subtotal, $threshold);
+        $contents  = isset($package['contents']) && is_array($package['contents']) ? array_keys($package['contents']) : array();
+        $hash      = md5((string) wp_json_encode(array($destination, $contents, $subtotal, $threshold)));
         if (isset(self::$applied[ $hash ])) {
             return;
         }
@@ -100,7 +103,7 @@ class FS_Shipping_Pakistan extends WC_Shipping_Method {
             array(
                 'id'         => $this->get_rate_id(),
                 'label'      => $label,
-                'cost'       => $match['cost'],
+                'cost'       => $cost,
                 'tax_status' => 'none',
                 'package'    => $package,
             )

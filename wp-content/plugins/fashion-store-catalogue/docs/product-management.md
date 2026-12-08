@@ -23,7 +23,7 @@ The first setup writes these WooCommerce settings. A later repair of categories 
 | Low-stock threshold | 2 |
 | Low-stock and out-of-stock email | On, to the WooCommerce stock recipient |
 | Weight and dimensions | kg and cm |
-| Reviews | On |
+| Reviews | On. A new setup also turns on star ratings. An existing shop can turn both on from **WooCommerce → Catalogue** |
 | Default shop sort | Menu order, which is the Position column in the CSV |
 
 Change any of these later under **WooCommerce → Settings**. Currency is on the General tab. Stock is on the Products → Inventory tab.
@@ -141,7 +141,45 @@ You can hide these blocks under **WooCommerce → Catalogue** if the theme alrea
 
 Attribute archives are on. A Size, Colour, or Material term can have its own archive page once a published product uses that term.
 
-Related products are WooCommerce's own related-products block. It shows up to four published products that share a category or a tag with the product being viewed. A shared tag links products across categories, so keep tags specific. Upsells are the products you choose on the product page under **Linked Products**. Cross-sells are the products WooCommerce shows in the cart. Put SKUs in the CSV `Upsells` and `Cross-sells` columns, separated by commas. Those links point at simple or variable parent products, not at variations.
+Related products are WooCommerce's own related-products block. It shows up to four published products that share a category or a tag with the product being viewed. A shared tag links products across categories, so keep tags specific. Upsells are the products you choose on the product page under **Linked Products**. WooCommerce prints those on the product page. Cross-sells are the products WooCommerce shows in the cart, up to four. The cart keeps WooCommerce's own column count. Put SKUs in the CSV `Upsells` and `Cross-sells` columns, separated by commas. Those links point at simple or variable parent products, not at variations.
+
+The shop sort list keeps WooCommerce's menu order, popularity, rating, latest, and price sorts, and adds name A to Z and name Z to A. The default remains menu order until you change it under **WooCommerce → Settings → Products**.
+
+## Size, colour, fabric, and care
+
+On a variable product, Size and Colour show as buttons as well as the normal dropdown. The dropdown is the control that saves the choice. Use it when the buttons are not suitable. A colour button gets a coloured chip only after you save a hex value, such as `#112233`, on that colour under **Products → Attributes → Colour**. Leave the hex blank to show the colour name with no chip. The shop does not invent a colour.
+
+Fabric, care, and size guides are blank until you write them.
+
+On the product editor, open **Catalogue facts**. Fill only the facts you have recorded. A blank field is hidden on the shop. The product's own guide replaces the shop default for that guide.
+
+Shop defaults for garment, ring, and bangle guides are under **WooCommerce → Catalogue**. A garment default is used for a product in **Garments** only when that product's garment guide is blank. Ring and bangle defaults work the same way for **Rings** and **Bangles**. A bracelet does not inherit the bangle guide.
+
+Assigned Material terms stay in WooCommerce's Additional information tab. When you write a fabric or care note, the Fabric and care tab also lists the material terms already assigned to that product.
+
+## Wishlist, recently viewed, and quick preview
+
+Create a page and put this shortcode in the content:
+
+```text
+[fs_catalogue_wishlist]
+```
+
+Save stores the product in that browser only. The shop does not receive the list and does not keep a copy.
+
+Recently viewed uses WooCommerce's `woocommerce_recently_viewed` cookie and stores product numbers for products opened in that browser. Turn it off under **WooCommerce → Catalogue** if you do not want that cookie updated by this catalogue. The list appears under the product you are viewing.
+
+Quick preview opens a short public summary: name, price, gallery, stock text, and a link to the product. A simple in-stock product can use WooCommerce's add-to-cart link. A variable product asks the customer to choose size and colour on the product page, so the preview does not replace the variation form.
+
+## Sale, stock, reviews, and bulk editing
+
+WooCommerce's sale flash remains the sale badge. This catalogue adds a text badge for out of stock, low stock, and backorder. Low stock on a variable product shows only when every in-stock variation is at or below its own threshold.
+
+Customer reviews are WooCommerce's reviews. A new catalogue setup turns reviews and star ratings on. On a shop that was set up before that, use **Enable native reviews and star ratings** on **WooCommerce → Catalogue**. That button does not create reviews.
+
+Bulk edit from **Products → All Products** still edits price, stock, status, and categories. The same bulk editor can write a fabric note and a care note onto the selected products. An empty bulk box does not change the stored note. Clear a note from the product editor, or by importing a file that updates that column.
+
+Product galleries use WooCommerce zoom, lightbox, and the gallery slider when the active theme supports them. The catalogue declares that support. Quick preview can also switch gallery images and enlarge the current one.
 
 ## CSV import
 
@@ -184,6 +222,11 @@ Save CSVs as UTF-8. The column names match the built-in importer. Keep them. On 
 | Attribute 2 | Colour, with the same five columns |
 | Attribute 3 | Material, with the same five columns |
 | meta:fs_catalogue_data | Leave blank on a real product. The sample rows use `demonstration`. |
+| meta:fs_catalogue_fabric | Fabric note you have recorded. Blank hides it. |
+| meta:fs_catalogue_care | Care note you have recorded. Blank hides it. |
+| meta:fs_catalogue_garment_guide | Garment measurements or fit notes for this product. Blank uses the shop default only for a garment, and only when that default exists. |
+| meta:fs_catalogue_ring_guide | Ring size notes for this product. |
+| meta:fs_catalogue_bangle_guide | Bangle size notes for this product. |
 
 The template also includes stock status, reviews, weight, dimensions, tax, shipping class, grouped products, and external-product columns. Leave them blank until you need them. Tax class blank means the standard tax class. This catalogue does not create tax rates. Add Pakistan sales tax, when you charge it, under **WooCommerce → Settings → Tax**.
 
@@ -214,6 +257,8 @@ To add variations to a variable product that is already in the shop, put the par
 Every sample parent is a draft (`Published` `-1`) and hidden. Every sample name starts with `[DEMONSTRATION]`. Every sample SKU starts with `DEMO-`. Descriptions, the purchase note, and the custom field `fs_catalogue_data` all say the row is demonstration data. Prices are 1000 and 800. Stock numbers are small test quantities. None of these figures are market prices or real inventory.
 
 Variation rows use `Published` `1`. That only enables the variation under its parent. The parent draft keeps the product off the shop, out of search, and out of related products.
+
+The sample leaves fabric, care, and every size guide blank. Those cells are not placeholder measurements.
 
 The sample covers:
 

@@ -51,6 +51,9 @@ class FS_Shipping {
             return;
         }
         self::maybe_switch_classic_checkout();
+        if (class_exists('FS_Tracking')) {
+            FS_Tracking::ensure_page();
+        }
         update_option('fs_checkout_needs_setup', 'no');
     }
 

@@ -17,6 +17,7 @@ class FS_WhatsApp {
     public static function init() {
         add_action('woocommerce_after_add_to_cart_form', array(__CLASS__, 'product_button'));
         add_action('woocommerce_cart_totals_after_order_total', array(__CLASS__, 'cart_button'));
+        add_action('woocommerce_widget_shopping_cart_after_buttons', array(__CLASS__, 'mini_cart_button'));
         add_action('woocommerce_thankyou', array(__CLASS__, 'thankyou_button'), 20);
         add_action('wp_enqueue_scripts', array(__CLASS__, 'enqueue'));
     }
@@ -26,10 +27,12 @@ class FS_WhatsApp {
      */
     public static function enqueue() {
         $settings = FS_Checkout_Plugin::settings();
-        $product  = 'yes' === $settings['whatsapp_enabled'] && 'yes' === $settings['whatsapp_product'] && function_exists('is_product') && is_product();
-        $cart     = 'yes' === $settings['whatsapp_enabled'] && 'yes' === $settings['whatsapp_cart'] && function_exists('is_cart') && is_cart();
-        $thanks   = 'yes' === $settings['whatsapp_enabled'] && 'yes' === $settings['whatsapp_thankyou'] && function_exists('is_order_received_page') && is_order_received_page();
-        if (! $product && ! $cart && ! $thanks) {
+        $ready    = 'yes' === $settings['whatsapp_enabled'] && '' !== $settings['whatsapp_number'];
+        $product  = $ready && 'yes' === $settings['whatsapp_product'] && function_exists('is_product') && is_product();
+        $cart     = $ready && 'yes' === $settings['whatsapp_cart'] && function_exists('is_cart') && is_cart();
+        $mini     = $ready && 'yes' === $settings['whatsapp_cart'];
+        $thanks   = $ready && 'yes' === $settings['whatsapp_thankyou'] && function_exists('is_order_received_page') && is_order_received_page();
+        if (! $product && ! $cart && ! $mini && ! $thanks) {
             return;
         }
         wp_enqueue_style('fs-checkout', FS_CHECKOUT_URL . 'assets/css/checkout.css', array(), FS_CHECKOUT_VERSION);
@@ -81,6 +84,39 @@ class FS_WhatsApp {
             return;
         }
 
+        $message = self::cart_message($settings);
+        if ('' === $message) {
+            return;
+        }
+        echo '<tr class="fs-wa-row"><td colspan="2">';
+        self::render_link($settings, $message, '', '', false);
+        echo '</td></tr>';
+    }
+
+    /**
+     * WhatsApp control inside the native WooCommerce mini-cart.
+     *
+     * @return void
+     */
+    public static function mini_cart_button() {
+        $settings = FS_Checkout_Plugin::settings();
+        if (! self::enabled_for('whatsapp_cart', $settings) || ! function_exists('WC') || ! WC()->cart || WC()->cart->is_empty()) {
+            return;
+        }
+        $message = self::cart_message($settings);
+        if ('' === $message) {
+            return;
+        }
+        echo '<p class="fs-wa-mini">';
+        self::render_link($settings, $message, '', '', false);
+        echo '</p>';
+    }
+
+    /**
+     * @param array<string, mixed> $settings Settings.
+     * @return string
+     */
+    private static function cart_message(array $settings) {
         $lines = array();
         foreach (WC()->cart->get_cart() as $item) {
             $built = self::line_from_cart_item($item);
@@ -89,18 +125,14 @@ class FS_WhatsApp {
             }
         }
         if (! $lines) {
-            return;
+            return '';
         }
-
         $delivery = '';
         $shipping = WC()->cart->get_shipping_total();
         if ('' !== (string) $shipping && (float) $shipping > 0) {
             $delivery = self::plain_price($shipping);
         }
-        $message = fs_build_order_message($settings['whatsapp_intro'], $lines, self::plain_price(WC()->cart->get_total('edit')), $delivery);
-        echo '<tr class="fs-wa-row"><td colspan="2">';
-        self::render_link($settings, $message, '', '', false);
-        echo '</td></tr>';
+        return fs_build_order_message($settings['whatsapp_intro'], $lines, self::plain_price(WC()->cart->get_total('edit')), $delivery);
     }
 
     /**

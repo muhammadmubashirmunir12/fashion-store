@@ -1,0 +1,159 @@
+<?php
+/**
+ * Offline checks for catalogue discovery behaviour. WordPress is not loaded.
+ *
+ * Usage: php wp-content/plugins/fashion-store-catalogue/tools/check-catalogue.php
+ *
+ * @package Fashion_Store_Catalogue
+ */
+
+$root = dirname( __DIR__ );
+define( 'ABSPATH', dirname( $root, 3 ) . '/' );
+
+require $root . '/includes/helpers.php';
+
+$failures = array();
+
+/**
+ * Records a failed check.
+ *
+ * @param bool   $condition Condition.
+ * @param string $message   Failure message.
+ */
+function fs_catalogue_check( $condition, $message ) {
+	global $failures;
+	if ( ! $condition ) {
+		$failures[] = $message;
+	}
+}
+
+$native = array(
+	'menu_order' => 'Default sorting',
+	'popularity' => 'Sort by popularity',
+	'rating'     => 'Sort by average rating',
+	'date'       => 'Sort by latest',
+	'price'      => 'Sort by price: low to high',
+	'price-desc' => 'Sort by price: high to low',
+);
+$extended = fs_catalogue_catalog_orderby_keys( $native );
+foreach ( array_keys( $native ) as $key ) {
+	fs_catalogue_check( isset( $extended[ $key ] ) && $extended[ $key ] === $native[ $key ], 'Sorting removed or changed ' . $key . '.' );
+}
+fs_catalogue_check( isset( $extended['title'], $extended['title-desc'] ), 'Name sorting keys are missing.' );
+
+fs_catalogue_check( '#112233' === fs_catalogue_sanitize_swatch_colour( ' #112233 ' ), 'Hex swatch was rejected.' );
+fs_catalogue_check( '#abc' === fs_catalogue_sanitize_swatch_colour( '#ABC' ), 'Short hex was not normalised.' );
+fs_catalogue_check( '' === fs_catalogue_sanitize_swatch_colour( 'red' ), 'A named colour was accepted.' );
+fs_catalogue_check( '' === fs_catalogue_sanitize_swatch_colour( 'Sterling Silver' ), 'A material name was accepted as a swatch.' );
+fs_catalogue_check( '' === fs_catalogue_sanitize_swatch_colour( '#12345' ), 'An invalid hex colour was accepted.' );
+
+fs_catalogue_check( 'out' === fs_catalogue_stock_badge_label_key( false, false, 0, 2 ), 'Out of stock was not labelled.' );
+fs_catalogue_check( 'backorder' === fs_catalogue_stock_badge_label_key( false, true, 0, 2 ), 'Backorder was not labelled.' );
+fs_catalogue_check( 'low' === fs_catalogue_stock_badge_label_key( true, false, 2, 2 ), 'Low stock was not labelled.' );
+fs_catalogue_check( '' === fs_catalogue_stock_badge_label_key( true, false, 6, 2 ), 'In-stock product received a badge.' );
+fs_catalogue_check( '' === fs_catalogue_stock_badge_label_key( true, false, null, 2 ), 'Unmanaged stock received a low-stock badge.' );
+
+fs_catalogue_check( '' === fs_catalogue_preferred_owner_text( '   ', '' ), 'Empty owner text invented a fact.' );
+fs_catalogue_check( 'Cotton lawn' === fs_catalogue_preferred_owner_text( 'Cotton lawn', 'Shop default' ), 'Product text lost to the shop default.' );
+fs_catalogue_check( 'Shop default' === fs_catalogue_preferred_owner_text( '', 'Shop default' ), 'Shop default was ignored.' );
+fs_catalogue_check( '' === fs_catalogue_preferred_owner_text( '<p> </p>', '<p></p>' ), 'Empty HTML was treated as a measurement.' );
+
+fs_catalogue_check( fs_catalogue_guide_applies( array( 'womens-clothing', 'garments' ), 'garment' ), 'Garment guide missed the garments branch.' );
+fs_catalogue_check( ! fs_catalogue_guide_applies( array( 'rings', 'jewellery' ), 'garment' ), 'A ring inherited the garment guide.' );
+fs_catalogue_check( fs_catalogue_guide_applies( array( 'rings' ), 'ring' ), 'Ring guide missed the rings category.' );
+fs_catalogue_check( fs_catalogue_guide_applies( array( 'bangles' ), 'bangle' ), 'Bangle guide missed the bangles category.' );
+fs_catalogue_check( ! fs_catalogue_guide_applies( array( 'bracelets' ), 'bangle' ), 'A bracelet inherited the bangle guide.' );
+
+fs_catalogue_check(
+	fs_catalogue_wishlist_item_is_safe(
+		array(
+			'id'    => 12,
+			'url'   => 'https://shop.example/product/demo/',
+			'image' => 'https://shop.example/photo.jpg',
+		)
+	),
+	'A normal wishlist item was rejected.'
+);
+fs_catalogue_check(
+	! fs_catalogue_wishlist_item_is_safe(
+		array(
+			'id'  => 12,
+			'url' => 'javascript:alert(1)',
+		)
+	),
+	'A javascript wishlist URL was accepted.'
+);
+fs_catalogue_check( ! fs_catalogue_wishlist_item_is_safe( array( 'id' => 0, 'url' => 'https://shop.example/' ) ), 'A zero product id was accepted.' );
+
+$plugin_file = file_get_contents( $root . '/fashion-store-catalogue.php' );
+foreach ( array( 'class-fs-catalogue-sorting.php', 'class-fs-catalogue-swatches.php', 'class-fs-catalogue-facts.php', 'class-fs-catalogue-wishlist.php', 'class-fs-catalogue-recent.php', 'class-fs-catalogue-preview.php', 'class-fs-catalogue-badges.php', 'class-fs-catalogue-merchandising.php' ) as $file ) {
+	fs_catalogue_check( false !== strpos( $plugin_file, $file ), 'Plugin bootstrap does not load ' . $file . '.' );
+}
+
+$storefront = file_get_contents( $root . '/includes/class-fs-catalogue-storefront.php' );
+foreach ( array( 'WC_Widget_Product_Search', 'WC_Widget_Layered_Nav', 'WC_Widget_Price_Filter', 'wc-product-gallery-zoom', 'wc-product-gallery-lightbox', 'wc-product-gallery-slider' ) as $needle ) {
+	fs_catalogue_check( false !== strpos( $storefront, $needle ), 'Storefront lost ' . $needle . '.' );
+}
+
+$installer = file_get_contents( $root . '/includes/class-fs-catalogue-installer.php' );
+fs_catalogue_check( false === strpos( $installer, 'wp_insert_post' ), 'Installer gained product creation.' );
+fs_catalogue_check( false !== strpos( $installer, "'woocommerce_manage_stock'" ), 'Stock management setting is missing.' );
+fs_catalogue_check( false !== strpos( $installer, "'PKR'" ), 'PKR currency setting is missing.' );
+
+$sample = $root . '/import/sample-products-DEMONSTRATION.csv';
+$handle = fopen( $sample, 'rb' );
+fs_catalogue_check( false !== $handle, 'Sample CSV could not be opened.' );
+$header = false !== $handle ? fgetcsv( $handle ) : array();
+if ( is_array( $header ) && isset( $header[0] ) ) {
+	$header[0] = preg_replace( '/^\xEF\xBB\xBF/', '', $header[0] );
+}
+$owner_columns = array(
+	'meta:fs_catalogue_fabric',
+	'meta:fs_catalogue_care',
+	'meta:fs_catalogue_garment_guide',
+	'meta:fs_catalogue_ring_guide',
+	'meta:fs_catalogue_bangle_guide',
+);
+foreach ( array_merge( array( 'Upsells', 'Cross-sells', 'Images', 'meta:fs_catalogue_data', 'Attribute 1 name' ), $owner_columns ) as $column ) {
+	fs_catalogue_check( is_array( $header ) && in_array( $column, $header, true ), 'Sample CSV is missing ' . $column . '.' );
+}
+
+$rows = 0;
+if ( false !== $handle ) {
+	while ( ( $row = fgetcsv( $handle ) ) !== false ) {
+		if ( array( null ) === $row || ! is_array( $header ) ) {
+			continue;
+		}
+		++$rows;
+		$data = array();
+		foreach ( $header as $index => $column ) {
+			$data[ $column ] = isset( $row[ $index ] ) ? $row[ $index ] : '';
+		}
+		fs_catalogue_check( isset( $data['meta:fs_catalogue_data'] ) && 'demonstration' === $data['meta:fs_catalogue_data'], 'A sample row is not marked demonstration.' );
+		fs_catalogue_check( isset( $data['Images'] ) && '' === $data['Images'], 'A sample row has an image.' );
+		foreach ( $owner_columns as $column ) {
+			fs_catalogue_check( isset( $data[ $column ] ) && '' === $data[ $column ], 'Sample row invented ' . $column . '.' );
+		}
+	}
+	fclose( $handle );
+}
+fs_catalogue_check( 19 === $rows, 'Sample CSV no longer has 19 data rows.' );
+
+$iterator = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS ) );
+foreach ( $iterator as $file ) {
+	if ( 'php' !== $file->getExtension() || 'check-catalogue.php' === $file->getFilename() ) {
+		continue;
+	}
+	$source = file_get_contents( $file->getPathname() );
+	foreach ( array( 'eval(', 'shell_exec', 'passthru(', 'base64_decode', 'extends WC_Payment_Gateway' ) as $needle ) {
+		fs_catalogue_check( false === strpos( $source, $needle ), 'Forbidden ' . $needle . ' in ' . $file->getPathname() );
+	}
+}
+
+if ( array() !== $failures ) {
+	fwrite( STDERR, implode( PHP_EOL, $failures ) . PHP_EOL );
+	exit( 1 );
+}
+
+echo 'OK catalogue checks.' . PHP_EOL;
+exit( 0 );

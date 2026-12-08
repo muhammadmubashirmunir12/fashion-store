@@ -27,12 +27,16 @@ class FS_Checkout_Plugin {
         require_once FS_CHECKOUT_DIR . 'includes/class-fs-shipping.php';
         require_once FS_CHECKOUT_DIR . 'includes/class-fs-whatsapp.php';
         require_once FS_CHECKOUT_DIR . 'includes/class-fs-privacy.php';
+        require_once FS_CHECKOUT_DIR . 'includes/class-fs-accounts.php';
+        require_once FS_CHECKOUT_DIR . 'includes/class-fs-tracking.php';
 
         FS_Admin::init();
         FS_Checkout::init();
         FS_Shipping::init();
         FS_WhatsApp::init();
         FS_Privacy::init();
+        FS_Accounts::init();
+        FS_Tracking::init();
 
         add_filter('plugin_action_links_' . plugin_basename(FS_CHECKOUT_FILE), array(__CLASS__, 'action_links'));
         add_action('admin_notices', array(__CLASS__, 'notice_configuration'));
@@ -68,13 +72,22 @@ class FS_Checkout_Plugin {
     }
 
     /**
-     * Keep native WooCommerce guest checkout and Cash on Delivery aligned with our settings.
+     * Keep native WooCommerce accounts, coupons, Cash on Delivery, and bank transfer aligned.
+     *
+     * Bank transfer is the WooCommerce BACS gateway. It is forced off until a verified
+     * merchant account is saved. Other keys already stored on that gateway are kept.
      *
      * @param array<string, mixed> $settings Plugin settings.
      * @return void
      */
     public static function sync_core_payment_settings(array $settings) {
         update_option('woocommerce_enable_guest_checkout', 'yes' === $settings['guest_checkout'] ? 'yes' : 'no');
+        update_option('woocommerce_enable_checkout_login_reminder', 'yes' === $settings['accounts_enabled'] ? 'yes' : 'no');
+        update_option('woocommerce_enable_signup_and_login_from_checkout', 'yes' === $settings['accounts_enabled'] ? 'yes' : 'no');
+        update_option('woocommerce_enable_myaccount_registration', 'yes' === $settings['accounts_enabled'] ? 'yes' : 'no');
+        update_option('woocommerce_enable_coupons', 'yes' === $settings['coupons_enabled'] ? 'yes' : 'no');
+        update_option('woocommerce_registration_generate_username', 'yes');
+        update_option('woocommerce_registration_generate_password', 'no');
 
         $cod = get_option('woocommerce_cod_settings', array());
         if (! is_array($cod)) {
@@ -97,6 +110,14 @@ class FS_Checkout_Plugin {
             $cod['enabled'] = 'no';
         }
         update_option('woocommerce_cod_settings', $cod);
+
+        $bacs = fs_prepare_bacs_storage(
+            $settings,
+            get_option('woocommerce_bacs_settings', array()),
+            get_option('woocommerce_bacs_accounts', array())
+        );
+        update_option('woocommerce_bacs_settings', $bacs['settings']);
+        update_option('woocommerce_bacs_accounts', $bacs['accounts']);
     }
 
     /**
@@ -153,6 +174,13 @@ class FS_Checkout_Plugin {
         $currency = function_exists('get_woocommerce_currency') ? get_woocommerce_currency() : get_option('woocommerce_currency');
         if ('PKR' !== $currency) {
             $needs[] = 'Set the WooCommerce currency to PKR under WooCommerce, Settings, General.';
+        }
+        if ('yes' === $settings['bacs_enabled'] && ! fs_bacs_is_configured($settings)) {
+            $needs[] = 'Bank transfer stays off until a verified merchant account is saved. No account number was added automatically.';
+        }
+        $from = trim((string) get_option('woocommerce_email_from_address'));
+        if ('yes' === $settings['accounts_enabled'] && '' === $from) {
+            $needs[] = 'Set a WooCommerce from address so order updates and password recovery can be emailed. This plugin does not confirm that mail arrives.';
         }
         if ('yes' !== get_option('fs_checkout_classic_checkout')) {
             $needs[] = 'The checkout page is not using the classic [woocommerce_checkout] shortcode, so the honeypot is unavailable. Phone, address, and rate checks still run when WooCommerce places the order.';

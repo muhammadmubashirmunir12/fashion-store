@@ -66,6 +66,8 @@ class FS_Admin {
         $notice = 'saved';
         if ('' !== trim($raw_number) && '' === $clean['whatsapp_number']) {
             $notice = 'bad-number';
+        } elseif (isset($_POST['bacs_enabled']) && 'yes' === wp_unslash($_POST['bacs_enabled']) && ! fs_bacs_is_configured($clean)) {
+            $notice = 'bacs-held';
         }
         wp_safe_redirect(admin_url('admin.php?page=fs-checkout&fs-notice=' . rawurlencode($notice)));
         exit;
@@ -77,7 +79,11 @@ class FS_Admin {
     private static function input_from_post() {
         $flags = array(
             'guest_checkout',
+            'accounts_enabled',
+            'coupons_enabled',
             'cod_enabled',
+            'bacs_enabled',
+            'bacs_verified',
             'whatsapp_enabled',
             'whatsapp_product',
             'whatsapp_cart',
@@ -88,6 +94,12 @@ class FS_Admin {
         foreach ($flags as $flag) {
             $input[ $flag ] = (isset($_POST[ $flag ]) && 'yes' === wp_unslash($_POST[ $flag ])) ? 'yes' : 'no';
         }
+        $input['free_shipping_threshold'] = isset($_POST['free_shipping_threshold']) ? wp_unslash($_POST['free_shipping_threshold']) : '';
+        $input['shipping_info']           = isset($_POST['shipping_info']) ? wp_unslash($_POST['shipping_info']) : '';
+        $input['bacs_bank_name']          = isset($_POST['bacs_bank_name']) ? wp_unslash($_POST['bacs_bank_name']) : '';
+        $input['bacs_account_name']       = isset($_POST['bacs_account_name']) ? wp_unslash($_POST['bacs_account_name']) : '';
+        $input['bacs_account_number']     = isset($_POST['bacs_account_number']) ? wp_unslash($_POST['bacs_account_number']) : '';
+        $input['bacs_instructions']       = isset($_POST['bacs_instructions']) ? wp_unslash($_POST['bacs_instructions']) : '';
         $input['whatsapp_number'] = isset($_POST['whatsapp_number']) ? wp_unslash($_POST['whatsapp_number']) : '';
         $input['whatsapp_label']  = isset($_POST['whatsapp_label']) ? wp_unslash($_POST['whatsapp_label']) : '';
         $input['whatsapp_intro']  = isset($_POST['whatsapp_intro']) ? wp_unslash($_POST['whatsapp_intro']) : '';
@@ -139,9 +151,11 @@ class FS_Admin {
                 <div class="notice notice-success"><p><?php echo esc_html__('Settings saved. Charges and the business number are stored in WordPress, not in the plugin file.', 'fs-checkout'); ?></p></div>
             <?php elseif ('bad-number' === $notice) : ?>
                 <div class="notice notice-error"><p><?php echo esc_html__('That WhatsApp number could not be used. Enter the country code and mobile number, for example 92300XXXXXXX.', 'fs-checkout'); ?></p></div>
+            <?php elseif ('bacs-held' === $notice) : ?>
+                <div class="notice notice-warning"><p><?php echo esc_html__('Settings saved. Bank transfer stays off because the account is missing, not confirmed, or not a real account number. No account was added automatically.', 'fs-checkout'); ?></p></div>
             <?php endif; ?>
 
-            <p><?php echo esc_html__('Orders are normal WooCommerce orders. Cash on Delivery and guest checkout use WooCommerce itself. Email receipts are sent by WooCommerce and stay unverified until you place a test order on the host that will send mail.', 'fs-checkout'); ?></p>
+            <p><?php echo esc_html__('Orders, accounts, coupons, and payments stay in WooCommerce. Cash on Delivery is the WooCommerce gateway. Bank transfer is WooCommerce\'s own bank transfer and stays off until you save a merchant account you have verified. Order emails and password recovery use WordPress mail. This screen cannot confirm that a message arrives.', 'fs-checkout'); ?></p>
 
             <form method="post" action="">
                 <?php wp_nonce_field('fs_checkout_save', 'fs_checkout_nonce'); ?>
@@ -153,13 +167,64 @@ class FS_Admin {
                         <td><label><input type="checkbox" name="guest_checkout" value="yes" <?php checked('yes', $settings['guest_checkout']); ?> /> <?php echo esc_html__('Allow an order without an account', 'fs-checkout'); ?></label></td>
                     </tr>
                     <tr>
+                        <th scope="row"><?php echo esc_html__('Customer accounts', 'fs-checkout'); ?></th>
+                        <td><label><input type="checkbox" name="accounts_enabled" value="yes" <?php checked('yes', $settings['accounts_enabled']); ?> /> <?php echo esc_html__('Allow registration, order history, saved addresses, and reorder through WooCommerce My Account', 'fs-checkout'); ?></label>
+                            <p class="description"><?php echo esc_html__('Password recovery stays on the My Account lost-password form. It emails the customer only when WordPress mail works. Turning guest checkout off keeps accounts on, so a customer can still register.', 'fs-checkout'); ?></p></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php echo esc_html__('Coupons', 'fs-checkout'); ?></th>
+                        <td><label><input type="checkbox" name="coupons_enabled" value="yes" <?php checked('yes', $settings['coupons_enabled']); ?> /> <?php echo esc_html__('Accept WooCommerce coupons at checkout', 'fs-checkout'); ?></label></td>
+                    </tr>
+                    <tr>
                         <th scope="row"><?php echo esc_html__('Cash on Delivery', 'fs-checkout'); ?></th>
                         <td><label><input type="checkbox" name="cod_enabled" value="yes" <?php checked('yes', $settings['cod_enabled']); ?> /> <?php echo esc_html__('Offer WooCommerce Cash on Delivery', 'fs-checkout'); ?></label></td>
                     </tr>
                 </table>
 
+                <h2><?php echo esc_html__('Bank transfer', 'fs-checkout'); ?></h2>
+                <p><?php echo esc_html__('This uses WooCommerce bank transfer. Leave it off until the store owner has verified the merchant account. Account fields start empty and are never filled in by the plugin.', 'fs-checkout'); ?></p>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><?php echo esc_html__('Offer bank transfer', 'fs-checkout'); ?></th>
+                        <td><label><input type="checkbox" name="bacs_enabled" value="yes" <?php checked('yes', $settings['bacs_enabled']); ?> /> <?php echo esc_html__('Enable WooCommerce bank transfer after the account below is confirmed', 'fs-checkout'); ?></label></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><?php echo esc_html__('Owner confirmation', 'fs-checkout'); ?></th>
+                        <td><label><input type="checkbox" name="bacs_verified" value="yes" <?php checked('yes', $settings['bacs_verified']); ?> /> <?php echo esc_html__('The store owner has verified that this account belongs to the business', 'fs-checkout'); ?></label></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="bacs_bank_name"><?php echo esc_html__('Bank name', 'fs-checkout'); ?></label></th>
+                        <td><input type="text" class="regular-text" id="bacs_bank_name" name="bacs_bank_name" value="<?php echo esc_attr($settings['bacs_bank_name']); ?>" maxlength="80" autocomplete="off" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="bacs_account_name"><?php echo esc_html__('Account title', 'fs-checkout'); ?></label></th>
+                        <td><input type="text" class="regular-text" id="bacs_account_name" name="bacs_account_name" value="<?php echo esc_attr($settings['bacs_account_name']); ?>" maxlength="80" autocomplete="off" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="bacs_account_number"><?php echo esc_html__('Account number', 'fs-checkout'); ?></label></th>
+                        <td><input type="text" class="regular-text" id="bacs_account_number" name="bacs_account_number" value="<?php echo esc_attr($settings['bacs_account_number']); ?>" maxlength="34" autocomplete="off" inputmode="text" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="bacs_instructions"><?php echo esc_html__('Payment instructions', 'fs-checkout'); ?></label></th>
+                        <td><textarea class="large-text" rows="4" id="bacs_instructions" name="bacs_instructions" maxlength="800"><?php echo esc_textarea($settings['bacs_instructions']); ?></textarea>
+                            <p class="description"><?php echo esc_html__('Shown only when bank transfer is on. If this is empty, WooCommerce uses a short note that tells the customer to use the order number as the reference. It does not invent an account.', 'fs-checkout'); ?></p></td>
+                    </tr>
+                </table>
+
                 <h2><?php echo esc_html__('Pakistan delivery charges', 'fs-checkout'); ?></h2>
                 <p><?php echo esc_html__('Leave the charge blank to keep a row inactive. A city row is used only for an exact city name. A province row is used when no city row matches. Fallback is used last. Province codes: PB Punjab, SD Sindh, IS Islamabad Capital Territory, KP Khyber Pakhtunkhwa, BA Balochistan, JK Azad Kashmir, GB Gilgit-Baltistan.', 'fs-checkout'); ?></p>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="free_shipping_threshold"><?php echo esc_html__('Free delivery threshold', 'fs-checkout'); ?></label></th>
+                        <td><input type="number" id="free_shipping_threshold" name="free_shipping_threshold" value="<?php echo esc_attr($settings['free_shipping_threshold']); ?>" min="0" step="0.01" />
+                            <p class="description"><?php echo esc_html__('Leave blank to keep the zone charge. When the merchandise total reaches this amount, the matched zone still applies and its charge becomes zero.', 'fs-checkout'); ?></p></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="shipping_info"><?php echo esc_html__('Delivery note', 'fs-checkout'); ?></label></th>
+                        <td><textarea class="large-text" rows="3" id="shipping_info" name="shipping_info" maxlength="800"><?php echo esc_textarea($settings['shipping_info']); ?></textarea>
+                            <p class="description"><?php echo esc_html__('Shown on the cart and checkout. Leave blank until the delivery terms are known.', 'fs-checkout'); ?></p></td>
+                    </tr>
+                </table>
                 <table class="widefat fs-zones" id="fs-zones">
                     <thead>
                         <tr>
