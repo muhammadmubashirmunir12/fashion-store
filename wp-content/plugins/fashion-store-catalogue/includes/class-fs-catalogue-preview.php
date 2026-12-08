@@ -73,8 +73,8 @@ class FS_Catalogue_Preview {
 		}
 
 		$cart_url = '';
-		if ( $product->is_type( 'simple' ) && $product->is_purchasable() && $product->is_in_stock() ) {
-			$cart_url = $product->add_to_cart_url();
+		if ( $product->is_type( 'simple' ) && $product->is_purchasable() && $product->is_in_stock() && function_exists( 'home_url' ) ) {
+			$cart_url = fs_catalogue_build_add_to_cart_url( home_url( '/' ), $product->get_id() );
 		}
 
 		wp_send_json_success(

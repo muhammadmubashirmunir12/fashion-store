@@ -22,7 +22,7 @@ class FS_Catalogue_Search {
 	}
 
 	/**
-	 * Adds parent and variation SKU matches to a public product search.
+	 * Adds parent and variation SKU matches beside the name search.
 	 *
 	 * @param string   $search Existing search SQL.
 	 * @param WP_Query $query  Query.
@@ -42,10 +42,17 @@ class FS_Catalogue_Search {
 			return $search;
 		}
 
-		$sku_sql = self::sku_match_sql( $groups['positive'], $groups['negative'] );
-		if ( '' === $sku_sql ) {
+		$ids = self::parent_ids_for_terms( $groups['positive'], $groups['negative'] );
+		if ( array() === $ids ) {
 			return $search;
 		}
+
+		$table = 'wp_posts';
+		if ( preg_match( '/\b([A-Za-z0-9_]+)\.post_title\b/', (string) $search, $match ) ) {
+			$table = $match[1];
+		}
+
+		$sku_sql = $table . '.ID IN (' . implode( ',', $ids ) . ')';
 
 		return fs_catalogue_insert_sku_search_sql( $search, $sku_sql );
 	}
@@ -73,44 +80,91 @@ class FS_Catalogue_Search {
 	}
 
 	/**
-	 * Prepared condition matching a published product SKU or its published variations.
+	 * Published parent products whose SKU, or a variation SKU, matches every term.
 	 *
 	 * @param array<int,string> $positive Terms that must match.
 	 * @param array<int,string> $negative Terms that must not match.
-	 * @return string
+	 * @return array<int,int>
 	 */
-	private static function sku_match_sql( $positive, $negative ) {
-		global $wpdb;
-
+	private static function parent_ids_for_terms( $positive, $negative ) {
 		if ( ! is_array( $positive ) || array() === $positive ) {
-			return '';
+			return array();
 		}
 
-		$conditions = array();
-		$values     = array();
+		$sets = array();
 		foreach ( $positive as $term ) {
-			$conditions[] = 'pm.meta_value LIKE %s';
-			$values[]     = '%' . $wpdb->esc_like( (string) $term ) . '%';
+			$sets[] = self::parents_for_sku_term( $term );
 		}
+
+		$ids = array_shift( $sets );
+		if ( ! is_array( $ids ) ) {
+			return array();
+		}
+		foreach ( $sets as $set ) {
+			$ids = array_values( array_intersect( $ids, $set ) );
+		}
+		if ( array() === $ids || ! is_array( $negative ) ) {
+			return array_map( 'absint', $ids );
+		}
+
+		$blocked = array();
 		foreach ( $negative as $term ) {
-			$conditions[] = 'pm.meta_value NOT LIKE %s';
-			$values[]     = '%' . $wpdb->esc_like( (string) $term ) . '%';
+			$blocked = array_merge( $blocked, self::parents_for_sku_term( $term ) );
 		}
 
-		$where   = implode( ' AND ', $conditions );
-		$product = $wpdb->prepare(
-			"SELECT pm.post_id FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} sku_product ON sku_product.ID = pm.post_id AND sku_product.post_type = 'product' AND sku_product.post_status = 'publish' WHERE pm.meta_key = '_sku' AND {$where}",
-			$values
-		);
-		$variation = $wpdb->prepare(
-			"SELECT sku_variation.post_parent FROM {$wpdb->posts} sku_variation INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = sku_variation.ID AND pm.meta_key = '_sku' WHERE sku_variation.post_type = 'product_variation' AND sku_variation.post_status = 'publish' AND sku_variation.post_parent > 0 AND {$where}",
-			$values
-		);
+		return array_values( array_diff( array_map( 'absint', $ids ), array_map( 'absint', $blocked ) ) );
+	}
 
-		if ( ! is_string( $product ) || ! is_string( $variation ) || '' === $product || '' === $variation ) {
-			return '';
+	/**
+	 * Parent product IDs for one SKU fragment.
+	 *
+	 * WordPress prepares the comparison. Variation matches use the parent product.
+	 *
+	 * @param string $term SKU fragment.
+	 * @return array<int,int>
+	 */
+	private static function parents_for_sku_term( $term ) {
+		$term = trim( (string) $term );
+		if ( '' === $term ) {
+			return array();
 		}
 
-		return "{$wpdb->posts}.ID IN ({$product}) OR {$wpdb->posts}.ID IN ({$variation})";
+		$found = new WP_Query(
+			array(
+				'post_type'              => array( 'product', 'product_variation' ),
+				'post_status'            => 'publish',
+				'posts_per_page'         => -1,
+				'fields'                 => 'ids',
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'suppress_filters'       => true,
+				'meta_query'             => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					array(
+						'key'     => '_sku',
+						'value'   => $term,
+						'compare' => 'LIKE',
+					),
+				),
+			)
+		);
+
+		$parents = array();
+		foreach ( $found->posts as $post_id ) {
+			$post_id = absint( $post_id );
+			if ( $post_id < 1 ) {
+				continue;
+			}
+			if ( 'product_variation' === get_post_type( $post_id ) ) {
+				$parent = absint( wp_get_post_parent_id( $post_id ) );
+				if ( $parent > 0 && 'publish' === get_post_status( $parent ) ) {
+					$parents[] = $parent;
+				}
+				continue;
+			}
+			$parents[] = $post_id;
+		}
+
+		return array_values( array_unique( $parents ) );
 	}
 }

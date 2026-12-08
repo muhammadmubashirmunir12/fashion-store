@@ -33,6 +33,7 @@ require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-preview.php';
 require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-badges.php';
 require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-merchandising.php';
 require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-blocks.php';
+require_once FS_CATALOGUE_DIR . 'includes/class-fs-catalogue-search.php';
 
 /**
  * Starts catalogue features after WooCommerce has loaded.
@@ -67,6 +68,7 @@ function fs_catalogue_boot() {
 	FS_Catalogue_Badges::init();
 	FS_Catalogue_Merchandising::init();
 	FS_Catalogue_Blocks::init();
+	FS_Catalogue_Search::init();
 
 	add_action( 'admin_init', array( 'FS_Catalogue_Installer', 'maybe_install' ) );
 	add_action( 'init', array( 'FS_Catalogue_Installer', 'maybe_flush_rewrites' ), 99 );
