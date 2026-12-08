@@ -16,3 +16,5 @@ alwaysApply: true
 - No paid plugins, remote APIs, or custom payment gateways. Cash on delivery stays WooCommerce's gateway. WhatsApp stays a `wa.me` link.
 - No credentials, customer data, or `wp-config.php` in the repository.
 - Do not deploy. Do not write the SQLite or MariaDB runtime databases from a git worktree.
+- The five merchandising differentiators in `AGENTS.md` are mandatory: Complete the Look, Shop by Occasion, Shop by Colour, Shoppable Lookbooks, and Gifting and Curated Sets. Do not build a second copy in the integrator tree.
+- C verifies packaging. No agent runs the final production package before independent acceptance approval.

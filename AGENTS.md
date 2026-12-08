@@ -48,13 +48,13 @@ WooCommerce email and My Account templates stay in WooCommerce. Checkout present
 | Order tracking number | D | Admin meta on the order. Checkout does not collect it |
 | Document title | WordPress | D may add a meta description only when `features.seo_description` is non-empty |
 | Analytics script | D | Output only when `features.analytics_id` is non-empty. No script in the repository |
-| Packaging | C | `tools/package-release.ps1` holds the only archive lock. A, B, D, and E do not run it |
+| Packaging | C | C verifies `tools/package-release.ps1` and the archive lock. No agent runs the final production package before independent acceptance approval |
 | Merge to `phase5/plan` | integrator | One branch at a time, after that owner's acceptance note |
-| Related products and cross-sells | A | `FS_Catalogue_Merchandising` may cap WooCommerce's own queries. No second relationship store |
-| Complete the Look | A and E | A keeps WooCommerce cross-sells. E may render those products. No new link table |
-| Shop by Occasion | A and E | A owns categories and tags. E may link to a category the owner created. Do not invent occasion names |
-| Fashion Lookbook | E | A WordPress page in the content module. Publish it only when the owner supplies the page |
-| Curated combinations | A and E | WooCommerce related products and grouped products. The catalogue cap stays at four until the integrator changes it |
+| Complete the Look | A and E | Mandatory. Native WooCommerce upsells on the product page and native cross-sells in the cart. No second link table |
+| Shop by Occasion | A and E | Mandatory. One shared global Occasion attribute, `pa_occasion`. E links collection pages to its terms. Do not invent occasion names |
+| Shop by Colour | A | Mandatory. The existing global Colour attribute, `pa_colour`, and the catalogue filters. No second colour attribute |
+| Shoppable Lookbooks | E | Mandatory. Editable WordPress pages in the content module. Each page links to exact published WooCommerce products |
+| Gifting and Curated Sets | A and E | Mandatory. Owner-edited gift collections, WooCommerce price bands, and native products. No invented price and no second catalogue |
 
 ## Feature switches
 
@@ -65,7 +65,7 @@ Plugin options keep their existing prefixes: `fs_catalogue_` and `fs_checkout_`.
 ## Concurrency
 
 - Work in the worktree named above. Do not commit from another agent's directory.
-- Do not run two packaging scripts. The release script already takes an exclusive lock on `dist/.pack.lock`. Only C may start it.
+- Do not run two packaging scripts. The release script already takes an exclusive lock on `dist/.pack.lock`. C owns packaging verification. No agent, including C, executes the final production package before independent acceptance approval.
 - Do not edit `wp-content/themes/astra-child/functions.php`, `inc/`, or `style.css` from an agent worktree. Those files stay with the integrator.
 - Do not open or copy `fashion-store-runtime` databases into a worktree.
 - Do not write the shared stores. SQLite on port 8080, MariaDB `fashion_store_mysql` on port 8081, and MariaDB `fashion_store_rc` on port 8082 stay as they are.

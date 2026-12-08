@@ -34,6 +34,11 @@ Classes after the integrated release-candidate run: PASS, IMPLEMENTED BUT UNVERI
 | Public tracking by order number alone | NOT APPLICABLE | Lookup requires the order number, billing email, and order key. |
 | Email campaigns | NOT APPLICABLE | No marketing service. |
 | Contact form plugin | NOT APPLICABLE | No form plugin. |
+| Complete the Look | INCOMPLETE | Required. Native product-page upsells and cart cross-sells are not yet accepted. No second link table. |
+| Shop by Occasion | INCOMPLETE | Required. Shared global attribute `pa_occasion` and collection pages are not yet present. |
+| Shop by Colour | INCOMPLETE | Required. Existing `pa_colour` filters remain; this differentiator is not yet accepted as a shopper collection. |
+| Shoppable Lookbooks | INCOMPLETE | Required. Editable native pages linked to exact products are not yet present. |
+| Gifting and Curated Sets | INCOMPLETE | Required. Editable gift collections, price bands, and native products are not yet accepted. |
 
 ## Hosting notes that change the design
 

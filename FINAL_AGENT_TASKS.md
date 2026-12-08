@@ -22,6 +22,9 @@ Path: `wp-content/plugins/fashion-store-catalogue/`. The theme catalog module st
 | Wishlist | No heart control while `features.wishlist` is `no`. When on, a guest wishlist survives a refresh in that browser and a logged-in wishlist is stored on the user |
 | Recently viewed | Hidden while off. When on, at most four products appear, excluding the current one |
 | Quick preview | Hidden while off. When on, the dialog shows the same title and price as the product page and adds the selected in-stock variation |
+| Complete the Look | Product page shows that product's WooCommerce upsells. Cart shows that product's WooCommerce cross-sells. No second relationship store |
+| Shop by Occasion | One global attribute `pa_occasion` exists. Its terms filter a collection. The plugin does not invent occasion names |
+| Shop by Colour | The existing `pa_colour` attribute and shop filter still limit the grid. No second colour attribute |
 
 Do not edit the storefront homepage. Style these controls in the catalogue plugin stylesheet with `var(--gj-color-*)`.
 
@@ -48,12 +51,13 @@ Path: `DEPLOYMENT_GUIDE.md`, `TEST_PLAN.md`, `RELEASE_CHECKLIST.md`, `tools/qa/`
 | Accessibility and performance budget | The checklist rejects a new script that loads while its switch is off, a PHP or JS file at or above 1 MB, and a new remote request |
 | Recovery | The checklist names tag `pre-phase5` and the SQLite backup under the local runtime `backups` folder. It does not copy that backup into Git |
 | Release gate | A feature whose test row is empty cannot be marked functional |
+| Packaging verification | The checklist can prove the archive lock and the host file limits. `tools/package-release.ps1` is not executed for the final archive before independent acceptance approval |
 
-Do not fix a catalogue, checkout, or storefront defect inside those trees. Report the file and the owner.
+Do not fix a catalogue, checkout, or storefront defect inside those trees. Report the file and the owner. Do not run the final production package.
 
 ## D — Operations
 
-Path: create `wp-content/plugins/fs-store-ops/` only. No second plugin.
+Path: `wp-content/plugins/fs-operations/` only. No second plugin.
 
 | Task | Acceptance |
 | --- | --- |
@@ -74,6 +78,10 @@ Paths: `wp-content/themes/astra-child/modules/storefront/` and `modules/content/
 | Layout | At 360px and at 1440px the header, a product, the cart, and checkout remain usable. Checkout markup stays WooCommerce's |
 | Business pages | About, Contact, Shipping, Returns, and Privacy show only non-empty `gj_config()` values. An empty email does not become a link. No page invents an address |
 | FAQ | No FAQ section while `features.faqs` is empty |
+| Shop by Occasion | Collection pages list products for an Occasion term the owner created. An empty attribute shows no invented occasions |
+| Shoppable Lookbooks | An editable content-module page links to exact published products. Empty owner content stays empty |
+| Gifting and Curated Sets | A gift collection shows native products and a real WooCommerce price band. A blank price does not become a band |
+| Complete the Look | The product page and cart show the upsells and cross-sells from WooCommerce. The theme does not store a second set of links |
 
 Do not style catalogue swatches or the checkout form. Do not add a form plugin.
 

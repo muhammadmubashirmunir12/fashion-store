@@ -12,6 +12,18 @@ Verified before this plan:
 
 A Pakistan garments and jewellery shop on WordPress, WooCommerce, and the Astra child theme `astra-child`. Currency is PKR. Payment is Cash on Delivery. WhatsApp is a `wa.me` link, shown only when the checkout setting has a number. Guest checkout stays available.
 
+## Mandatory differentiators
+
+These five are required. They stay on native WooCommerce products, attributes, upsells, cross-sells, prices, and editable WordPress pages. Ownership is in `AGENTS.md`. The integrator does not implement a second copy.
+
+1. Complete the Look: product-page upsells and cart cross-sells.
+2. Shop by Occasion: one shared global Occasion attribute, `pa_occasion`, with collection pages.
+3. Shop by Colour: the existing shared Colour attribute, `pa_colour`, and its filters.
+4. Shoppable Lookbooks: editable native pages linked to exact products.
+5. Gifting and Curated Sets: editable gift collections, price bands, and native products.
+
+No agent produces the final production archive before independent acceptance approval. C owns packaging verification.
+
 ## Commercial scope
 
 The shop must let a guest find a product, choose an in-stock size and colour, add it to the cart, change quantity, remove it, and place a Cash on Delivery order. A returning customer can use the WooCommerce account Woo already creates. The owner can see the order, record a courier tracking number, and read WooCommerce's order list.
