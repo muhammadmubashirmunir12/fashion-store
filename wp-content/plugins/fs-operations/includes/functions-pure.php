@@ -30,6 +30,47 @@ function gj_operations_promo_keys() {
 }
 
 /**
+ * Merchandising presentation. Lists stay empty until the owner saves them.
+ *
+ * Category, attribute, and page slugs point at WordPress or WooCommerce records.
+ * This structure does not store product IDs or prices.
+ *
+ * @return array<string, mixed>
+ */
+function gj_operations_merchandising_defaults() {
+	return array(
+		'seasonal'   => array(
+			'enabled'    => 'no',
+			'heading'    => '',
+			'intro'      => '',
+			'categories' => array(),
+		),
+		'occasions'  => array(
+			'enabled' => 'no',
+			'heading' => '',
+			'intro'   => '',
+			'terms'   => array(),
+		),
+		'colours'    => array(
+			'enabled' => 'no',
+			'heading' => '',
+			'terms'   => array(),
+		),
+		'gifts'      => array(
+			'enabled'    => 'no',
+			'heading'    => '',
+			'intro'      => '',
+			'collection' => '',
+			'bands'      => array(),
+		),
+		'lookbooks'  => array(
+			'enabled' => 'no',
+			'pages'   => array(),
+		),
+	);
+}
+
+/**
  * Default option. Marketing tags and business facts stay empty.
  *
  * @return array<string, mixed>
@@ -59,6 +100,7 @@ function gj_operations_default_settings() {
 		),
 		'promo'      => $promo,
 		'seo'        => array(
+			'description'    => '',
 			'gsc_token'      => '',
 			'share_image_id' => 0,
 		),
@@ -70,7 +112,8 @@ function gj_operations_default_settings() {
 			'pixel_id'      => '',
 			'consent_text'  => 'Optional marketing tags stay off until you allow them. Rejecting keeps the shop usable.',
 		),
-		'couriers'   => array(),
+		'couriers'      => array(),
+		'merchandising' => gj_operations_merchandising_defaults(),
 	);
 }
 
@@ -106,6 +149,12 @@ function gj_operations_native_screens() {
 		'permalinks'  => 'options-permalink.php',
 		'reading'     => 'options-reading.php',
 		'discussion'  => 'options-discussion.php',
+		'products'    => 'edit.php?post_type=product',
+		'attributes'  => 'edit.php?post_type=product&page=product_attributes',
+		'categories'  => 'edit-tags.php?taxonomy=product_cat&post_type=product',
+		'pages'       => 'edit.php?post_type=page',
+		'media'       => 'upload.php',
+		'orders'      => 'edit.php?post_type=shop_order',
 	);
 }
 
@@ -675,6 +724,331 @@ function gj_operations_keep( $raw, $clean, $key, &$rejected ) {
 }
 
 /**
+ * WordPress slug. Empty when the value cannot be a slug.
+ *
+ * @param mixed $value Raw value.
+ * @return string
+ */
+function gj_operations_slug( $value ) {
+	$value = strtolower( trim( gj_operations_string( $value ) ) );
+	if ( '' === $value || strlen( $value ) > 200 ) {
+		return '';
+	}
+	$value = preg_replace( '/[^a-z0-9_-]+/', '-', $value );
+	if ( ! is_string( $value ) ) {
+		return '';
+	}
+	$value = trim( $value, '-' );
+	if ( ! preg_match( '/^[a-z0-9][a-z0-9_-]{0,79}$/', $value ) ) {
+		return '';
+	}
+	if ( false !== strpos( $value, '--' ) || false !== strpos( $value, '__' ) ) {
+		return '';
+	}
+
+	return $value;
+}
+
+/**
+ * Page slug. A number-only slug is a product ID and is not stored.
+ *
+ * @param mixed $value Raw value.
+ * @return string
+ */
+function gj_operations_page_slug( $value ) {
+	$slug = gj_operations_slug( $value );
+	if ( '' === $slug || preg_match( '/^[0-9]+$/', $slug ) ) {
+		return '';
+	}
+
+	return $slug;
+}
+
+/**
+ * Whole-rupee bound. Blank stays blank. Zero and other text are invalid.
+ *
+ * @param mixed $value Raw value.
+ * @return string|null Empty string, digits, or null when invalid.
+ */
+function gj_operations_price_bound( $value ) {
+	$value = trim( gj_operations_string( $value ) );
+	if ( '' === $value ) {
+		return '';
+	}
+	if ( ! preg_match( '/^[1-9][0-9]{0,8}$/', $value ) ) {
+		return null;
+	}
+
+	return $value;
+}
+
+/**
+ * Unique slugs from a textarea or a stored list.
+ *
+ * @param mixed    $value    Raw list.
+ * @param int      $max      Maximum slugs.
+ * @param string[] $rejected Rejection keys.
+ * @param string   $key      Rejection prefix.
+ * @param bool     $pages    Use page slugs when true.
+ * @return string[]
+ */
+function gj_operations_collect_slugs( $value, $max, &$rejected, $key, $pages ) {
+	$rows = array();
+	if ( is_string( $value ) ) {
+		$split = preg_split( '/[\s,]+/', $value );
+		$rows  = is_array( $split ) ? $split : array();
+	} elseif ( is_array( $value ) ) {
+		$rows = $value;
+	} elseif ( '' !== trim( gj_operations_string( $value ) ) ) {
+		gj_operations_reject( $rejected, $key );
+		return array();
+	}
+
+	$slugs    = array();
+	$seen     = array();
+	$overflow = false;
+	$max      = (int) $max;
+	foreach ( $rows as $row ) {
+		$raw = trim( gj_operations_string( $row ) );
+		if ( '' === $raw ) {
+			continue;
+		}
+		if ( count( $slugs ) >= $max ) {
+			$overflow = true;
+			break;
+		}
+		$slug = $pages ? gj_operations_page_slug( $raw ) : gj_operations_slug( $raw );
+		if ( '' === $slug ) {
+			gj_operations_reject( $rejected, $key );
+			continue;
+		}
+		if ( isset( $seen[ $slug ] ) ) {
+			gj_operations_reject( $rejected, $key . '.duplicate' );
+			continue;
+		}
+		$seen[ $slug ] = true;
+		$slugs[]       = $slug;
+	}
+	if ( $overflow ) {
+		gj_operations_reject( $rejected, $key . '.limit' );
+	}
+
+	return $slugs;
+}
+
+/**
+ * One merchandising sentence.
+ *
+ * @param array<string, mixed> $group    Section input.
+ * @param string               $field    Field name.
+ * @param int                  $max      Maximum characters.
+ * @param string               $key      Rejection key.
+ * @param string[]             $rejected Rejection keys.
+ * @return string
+ */
+function gj_operations_merchandising_line( $group, $field, $max, $key, &$rejected ) {
+	$raw = ( is_array( $group ) && array_key_exists( $field, $group ) ) ? $group[ $field ] : null;
+
+	return gj_operations_keep( $raw, gj_operations_note( null === $raw ? '' : $raw, $max ), $key, $rejected );
+}
+
+/**
+ * Gift price bands. A row with no minimum and no maximum is not a band.
+ *
+ * @param mixed    $rows     Submitted rows.
+ * @param string[] $rejected Rejection keys.
+ * @return array<int, array<string, string>>
+ */
+function gj_operations_sanitize_gift_bands( $rows, &$rejected ) {
+	if ( ! is_array( $rows ) ) {
+		if ( '' !== trim( gj_operations_string( $rows ) ) ) {
+			gj_operations_reject( $rejected, 'merchandising.gifts.bands' );
+		}
+		return array();
+	}
+
+	$bands    = array();
+	$overflow = false;
+	foreach ( $rows as $row ) {
+		if ( ! is_array( $row ) ) {
+			gj_operations_reject( $rejected, 'merchandising.gifts.bands' );
+			continue;
+		}
+		$label_raw      = isset( $row['label'] ) ? $row['label'] : '';
+		$min_raw        = isset( $row['min'] ) ? $row['min'] : '';
+		$max_raw        = isset( $row['max'] ) ? $row['max'] : '';
+		$collection_raw = isset( $row['collection'] ) ? $row['collection'] : '';
+		if ( '' === trim( gj_operations_string( $label_raw ) ) && '' === trim( gj_operations_string( $min_raw ) ) && '' === trim( gj_operations_string( $max_raw ) ) && '' === trim( gj_operations_string( $collection_raw ) ) ) {
+			continue;
+		}
+		if ( count( $bands ) >= 4 ) {
+			$overflow = true;
+			break;
+		}
+
+		$label = gj_operations_label( $label_raw );
+		if ( '' !== trim( gj_operations_string( $label_raw ) ) && '' === $label ) {
+			gj_operations_reject( $rejected, 'merchandising.gifts.bands' );
+		}
+		$min = gj_operations_price_bound( $min_raw );
+		$max = gj_operations_price_bound( $max_raw );
+		if ( null === $min || null === $max ) {
+			gj_operations_reject( $rejected, 'merchandising.gifts.bands' );
+			continue;
+		}
+		$collection = gj_operations_slug( $collection_raw );
+		if ( '' !== trim( gj_operations_string( $collection_raw ) ) && '' === $collection ) {
+			gj_operations_reject( $rejected, 'merchandising.gifts.collection' );
+		}
+		if ( '' === $min && '' === $max ) {
+			gj_operations_reject( $rejected, 'merchandising.gifts.bands.price' );
+			continue;
+		}
+		if ( '' !== $min && '' !== $max && (int) $min > (int) $max ) {
+			gj_operations_reject( $rejected, 'merchandising.gifts.bands.order' );
+			continue;
+		}
+		$bands[] = array(
+			'label'      => $label,
+			'min'        => $min,
+			'max'        => $max,
+			'collection' => $collection,
+		);
+	}
+	if ( $overflow ) {
+		gj_operations_reject( $rejected, 'merchandising.gifts.bands.limit' );
+	}
+
+	return $bands;
+}
+
+/**
+ * Sanitize merchandising presentation. Product membership stays in WooCommerce.
+ *
+ * @param mixed    $input    Form fields or a stored option.
+ * @param string[] $rejected Rejection keys.
+ * @return array<string, mixed>
+ */
+function gj_operations_sanitize_merchandising( $input, &$rejected ) {
+	$settings = gj_operations_merchandising_defaults();
+	$source   = ( is_array( $input ) && isset( $input['merchandising'] ) && is_array( $input['merchandising'] ) ) ? $input['merchandising'] : array();
+	$seasonal = ( isset( $source['seasonal'] ) && is_array( $source['seasonal'] ) ) ? $source['seasonal'] : array();
+	$occasions = ( isset( $source['occasions'] ) && is_array( $source['occasions'] ) ) ? $source['occasions'] : array();
+	$colours  = ( isset( $source['colours'] ) && is_array( $source['colours'] ) ) ? $source['colours'] : array();
+	$gifts    = ( isset( $source['gifts'] ) && is_array( $source['gifts'] ) ) ? $source['gifts'] : array();
+	$lookbooks = ( isset( $source['lookbooks'] ) && is_array( $source['lookbooks'] ) ) ? $source['lookbooks'] : array();
+
+	$settings['seasonal']['enabled']    = gj_operations_yes_no( isset( $seasonal['enabled'] ) ? $seasonal['enabled'] : 'no' );
+	$settings['seasonal']['heading']    = gj_operations_merchandising_line( $seasonal, 'heading', 80, 'merchandising.seasonal.heading', $rejected );
+	$settings['seasonal']['intro']      = gj_operations_merchandising_line( $seasonal, 'intro', 240, 'merchandising.seasonal.intro', $rejected );
+	$settings['seasonal']['categories'] = gj_operations_collect_slugs( isset( $seasonal['categories'] ) ? $seasonal['categories'] : array(), 6, $rejected, 'merchandising.seasonal.categories', false );
+
+	$settings['occasions']['enabled'] = gj_operations_yes_no( isset( $occasions['enabled'] ) ? $occasions['enabled'] : 'no' );
+	$settings['occasions']['heading'] = gj_operations_merchandising_line( $occasions, 'heading', 80, 'merchandising.occasions.heading', $rejected );
+	$settings['occasions']['intro']   = gj_operations_merchandising_line( $occasions, 'intro', 240, 'merchandising.occasions.intro', $rejected );
+	$settings['occasions']['terms']   = gj_operations_collect_slugs( isset( $occasions['terms'] ) ? $occasions['terms'] : array(), 12, $rejected, 'merchandising.occasions.terms', false );
+
+	$settings['colours']['enabled'] = gj_operations_yes_no( isset( $colours['enabled'] ) ? $colours['enabled'] : 'no' );
+	$settings['colours']['heading'] = gj_operations_merchandising_line( $colours, 'heading', 80, 'merchandising.colours.heading', $rejected );
+	$settings['colours']['terms']   = gj_operations_collect_slugs( isset( $colours['terms'] ) ? $colours['terms'] : array(), 12, $rejected, 'merchandising.colours.terms', false );
+
+	$collection_raw = isset( $gifts['collection'] ) ? $gifts['collection'] : null;
+	$collection     = gj_operations_slug( null === $collection_raw ? '' : $collection_raw );
+	if ( null !== $collection_raw && '' !== trim( gj_operations_string( $collection_raw ) ) && '' === $collection ) {
+		gj_operations_reject( $rejected, 'merchandising.gifts.collection' );
+	}
+	$settings['gifts']['enabled']    = gj_operations_yes_no( isset( $gifts['enabled'] ) ? $gifts['enabled'] : 'no' );
+	$settings['gifts']['heading']    = gj_operations_merchandising_line( $gifts, 'heading', 80, 'merchandising.gifts.heading', $rejected );
+	$settings['gifts']['intro']      = gj_operations_merchandising_line( $gifts, 'intro', 240, 'merchandising.gifts.intro', $rejected );
+	$settings['gifts']['collection'] = $collection;
+	$settings['gifts']['bands']      = gj_operations_sanitize_gift_bands( isset( $gifts['bands'] ) ? $gifts['bands'] : array(), $rejected );
+
+	$settings['lookbooks']['enabled'] = gj_operations_yes_no( isset( $lookbooks['enabled'] ) ? $lookbooks['enabled'] : 'no' );
+	$settings['lookbooks']['pages']   = gj_operations_collect_slugs( isset( $lookbooks['pages'] ) ? $lookbooks['pages'] : array(), 6, $rejected, 'merchandising.lookbooks.pages', true );
+
+	return $settings;
+}
+
+/**
+ * Whether a saved section has a WooCommerce or WordPress target.
+ *
+ * @param string               $key     Section key.
+ * @param array<string, mixed> $section Saved section.
+ * @return bool
+ */
+function gj_operations_merchandising_section_has_targets( $key, $section ) {
+	if ( ! is_array( $section ) ) {
+		return false;
+	}
+	if ( 'seasonal' === $key ) {
+		return isset( $section['categories'] ) && is_array( $section['categories'] ) && array() !== $section['categories'];
+	}
+	if ( 'occasions' === $key || 'colours' === $key ) {
+		return isset( $section['terms'] ) && is_array( $section['terms'] ) && array() !== $section['terms'];
+	}
+	if ( 'lookbooks' === $key ) {
+		return isset( $section['pages'] ) && is_array( $section['pages'] ) && array() !== $section['pages'];
+	}
+	if ( 'gifts' === $key ) {
+		$collection = isset( $section['collection'] ) ? (string) $section['collection'] : '';
+		$bands      = ( isset( $section['bands'] ) && is_array( $section['bands'] ) ) ? $section['bands'] : array();
+		return '' !== $collection || array() !== $bands;
+	}
+
+	return false;
+}
+
+/**
+ * Public merchandising. Disabled sections and empty targets stay hidden.
+ *
+ * @param array<string, mixed> $settings Sanitized settings.
+ * @return array<string, mixed>
+ */
+function gj_operations_public_merchandising( $settings ) {
+	$public = gj_operations_merchandising_defaults();
+	if ( ! is_array( $settings ) || ! isset( $settings['merchandising'] ) || ! is_array( $settings['merchandising'] ) ) {
+		return $public;
+	}
+
+	foreach ( $public as $key => $section ) {
+		if ( ! isset( $settings['merchandising'][ $key ] ) || ! is_array( $settings['merchandising'][ $key ] ) ) {
+			continue;
+		}
+		$saved = $settings['merchandising'][ $key ];
+		if ( 'yes' !== ( isset( $saved['enabled'] ) ? $saved['enabled'] : 'no' ) ) {
+			continue;
+		}
+		if ( ! gj_operations_merchandising_section_has_targets( $key, $saved ) ) {
+			continue;
+		}
+		$public[ $key ] = $saved;
+	}
+
+	return $public;
+}
+
+/**
+ * Replace caller merchandising defaults with the owner presentation.
+ *
+ * Empty owner sections clear a hardcoded list passed in by the caller.
+ *
+ * @param mixed                $defaults Caller defaults.
+ * @param array<string, mixed> $settings Sanitized settings.
+ * @return array<string, mixed>
+ */
+function gj_operations_apply_merchandising( $defaults, $settings ) {
+	$public = gj_operations_public_merchandising( $settings );
+	if ( ! is_array( $defaults ) ) {
+		$defaults = array();
+	}
+	foreach ( $public as $key => $section ) {
+		$defaults[ $key ] = $section;
+	}
+
+	return $defaults;
+}
+
+/**
  * Sanitize the operations option.
  *
  * @param mixed $input Form fields or a stored option.
@@ -752,9 +1126,11 @@ function gj_operations_sanitize_settings( $input ) {
 		$promo[ $key ] = gj_operations_keep( $raw, $clean, 'promo.' . $key, $rejected );
 	}
 
-	$gsc_raw = gj_operations_input_value( $input, 'gsc_token', 'seo', 'gsc_token' );
-	$image   = gj_operations_input_value( $input, 'share_image_id', 'seo', 'share_image_id' );
-	$seo     = array(
+	$description_raw = gj_operations_input_value( $input, 'seo_description', 'seo', 'description' );
+	$gsc_raw         = gj_operations_input_value( $input, 'gsc_token', 'seo', 'gsc_token' );
+	$image           = gj_operations_input_value( $input, 'share_image_id', 'seo', 'share_image_id' );
+	$seo             = array(
+		'description'    => gj_operations_keep( $description_raw, gj_operations_meta_description_text( null === $description_raw ? '' : $description_raw ), 'seo.description', $rejected ),
 		'gsc_token'      => gj_operations_keep( $gsc_raw, gj_operations_gsc_token( null === $gsc_raw ? '' : $gsc_raw ), 'seo.gsc_token', $rejected ),
 		'share_image_id' => gj_operations_attachment_id( null === $image ? 0 : $image ),
 	);
@@ -819,13 +1195,14 @@ function gj_operations_sanitize_settings( $input ) {
 
 	return array(
 		'settings' => array(
-			'brand'     => array( 'name' => $brand ),
-			'business'  => $business,
-			'store'     => $store,
-			'promo'     => $promo,
-			'seo'       => $seo,
-			'marketing' => $marketing,
-			'couriers'  => $couriers,
+			'brand'         => array( 'name' => $brand ),
+			'business'      => $business,
+			'store'         => $store,
+			'promo'         => $promo,
+			'seo'           => $seo,
+			'marketing'     => $marketing,
+			'couriers'      => $couriers,
+			'merchandising' => gj_operations_sanitize_merchandising( $input, $rejected ),
 		),
 		'rejected' => $rejected,
 	);
@@ -876,6 +1253,9 @@ function gj_operations_merge_config( $raw, $settings ) {
 	if ( ! isset( $settings['promo'] ) || ! is_array( $settings['promo'] ) ) {
 		$settings['promo'] = array();
 	}
+	if ( ! isset( $settings['seo'] ) || ! is_array( $settings['seo'] ) ) {
+		$settings['seo'] = array();
+	}
 
 	gj_operations_set_config_value( $raw, 'brand', 'name', isset( $settings['brand']['name'] ) ? $settings['brand']['name'] : '' );
 	gj_operations_set_config_value( $raw, 'brand', 'tagline', isset( $settings['promo']['announcement'] ) ? $settings['promo']['announcement'] : '' );
@@ -894,6 +1274,8 @@ function gj_operations_merge_config( $raw, $settings ) {
 			$raw['promo'][ $key ] = $settings['promo'][ $key ];
 		}
 	}
+
+	gj_operations_set_config_value( $raw, 'features', 'seo_description', isset( $settings['seo']['description'] ) ? $settings['seo']['description'] : '' );
 
 	return $raw;
 }
@@ -1172,6 +1554,90 @@ function gj_operations_json_ld_script( $graph ) {
 	}
 
 	return $json;
+}
+
+/**
+ * Owner meta description. Web addresses are rejected. Blank stays blank.
+ *
+ * @param mixed $value Raw value.
+ * @return string
+ */
+function gj_operations_meta_description_text( $value ) {
+	return gj_operations_note( $value, 160 );
+}
+
+/**
+ * Owner text wins. The theme value is used only when the owner left the field blank.
+ *
+ * @param mixed $settings_value Saved operations description.
+ * @param mixed $config_value   Theme feature value.
+ * @return string
+ */
+function gj_operations_resolve_seo_description( $settings_value, $config_value ) {
+	$saved = gj_operations_meta_description_text( $settings_value );
+	if ( '' !== $saved ) {
+		return $saved;
+	}
+
+	return gj_operations_meta_description_text( $config_value );
+}
+
+/**
+ * One description element, or none. A blocked request prints nothing.
+ *
+ * @param mixed $text    Description text.
+ * @param bool  $blocked Another SEO plugin, or a skip request, already owns metadata.
+ * @return array<int, array<string, string>>
+ */
+function gj_operations_description_meta( $text, $blocked ) {
+	if ( $blocked ) {
+		return array();
+	}
+	$text = gj_operations_meta_description_text( $text );
+	if ( '' === $text ) {
+		return array();
+	}
+
+	return array(
+		array(
+			'attribute' => 'name',
+			'name'      => 'description',
+			'content'   => $text,
+		),
+	);
+}
+
+/**
+ * Keep a single description element and drop repeated social descriptions.
+ *
+ * @param mixed $tags Metadata tags.
+ * @return array<int, array<string, string>>
+ */
+function gj_operations_single_description_meta( $tags ) {
+	if ( ! is_array( $tags ) ) {
+		return array();
+	}
+
+	$seen  = false;
+	$clean = array();
+	foreach ( $tags as $tag ) {
+		if ( ! is_array( $tag ) || ! isset( $tag['name'] ) ) {
+			continue;
+		}
+		$name = (string) $tag['name'];
+		if ( 'og:description' === $name || 'twitter:description' === $name ) {
+			continue;
+		}
+		if ( 'description' === $name ) {
+			if ( $seen ) {
+				continue;
+			}
+			$seen = true;
+		}
+		$clean[] = $tag;
+	}
+
+	return $clean;
 }
 
 /**

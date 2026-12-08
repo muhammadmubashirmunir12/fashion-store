@@ -27,6 +27,7 @@ class FS_Operations_Plugin {
 
 		load_plugin_textdomain( 'fs-operations', false, dirname( plugin_basename( FS_OPERATIONS_FILE ) ) . '/languages' );
 		add_filter( 'gj_operations_homepage', array( __CLASS__, 'filter_homepage' ) );
+		add_filter( 'gj_operations_merchandising', array( __CLASS__, 'filter_merchandising' ) );
 		FS_Operations_Admin::init();
 		FS_Operations_Seo::init();
 		FS_Operations_Consent::init();
@@ -84,5 +85,18 @@ class FS_Operations_Plugin {
 		$promo    = isset( $settings['promo'] ) && is_array( $settings['promo'] ) ? $settings['promo'] : array();
 
 		return gj_operations_apply_homepage( $defaults, $promo );
+	}
+
+	/**
+	 * Merchandising presentation for the storefront module.
+	 *
+	 * Storefront reads this with apply_filters( 'gj_operations_merchandising', $defaults ).
+	 * Disabled sections and empty slug lists replace any list the caller passed in.
+	 *
+	 * @param mixed $defaults Caller defaults.
+	 * @return array<string, mixed>
+	 */
+	public static function filter_merchandising( $defaults ) {
+		return gj_operations_apply_merchandising( $defaults, self::settings() );
 	}
 }

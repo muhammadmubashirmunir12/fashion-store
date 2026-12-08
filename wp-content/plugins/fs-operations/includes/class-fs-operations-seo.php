@@ -47,7 +47,14 @@ class FS_Operations_Seo {
 			return;
 		}
 
-		foreach ( gj_operations_social_tags( self::context( $settings ) ) as $tag ) {
+		$context                = self::context( $settings );
+		$context['description'] = '';
+		$tags                   = gj_operations_social_tags( $context );
+		$description            = self::description( $settings );
+		foreach ( gj_operations_description_meta( $description, false ) as $tag ) {
+			$tags[] = $tag;
+		}
+		foreach ( gj_operations_single_description_meta( $tags ) as $tag ) {
 			echo '<meta ' . esc_attr( $tag['attribute'] ) . '="' . esc_attr( $tag['name'] ) . '" content="' . esc_attr( $tag['content'] ) . '" />' . "\n";
 		}
 
@@ -75,6 +82,23 @@ class FS_Operations_Seo {
 		}
 		$config = gj_config();
 		return is_array( $config ) ? $config : null;
+	}
+
+	/**
+	 * Owner meta description, then the theme feature value when the owner left it blank.
+	 *
+	 * @param array<string, mixed> $settings Sanitized settings.
+	 * @return string
+	 */
+	private static function description( $settings ) {
+		$saved  = ( isset( $settings['seo']['description'] ) ) ? $settings['seo']['description'] : '';
+		$config = '';
+		$theme  = self::config();
+		if ( is_array( $theme ) ) {
+			$config = gj_operations_config_value( $theme, 'features.seo_description' );
+		}
+
+		return gj_operations_resolve_seo_description( $saved, $config );
 	}
 
 	/**

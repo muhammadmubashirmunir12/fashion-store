@@ -284,6 +284,246 @@ gj_operations_assert( false === strpos( $escaped, '<' ) && false !== strpos( $es
 gj_operations_assert( false === gj_operations_should_print_site_meta( true, false ), 'an SEO plugin suppresses duplicate metadata' );
 gj_operations_assert( true === gj_operations_should_print_site_meta( false, false ), 'metadata prints when no SEO plugin is active' );
 
+$empty_description = gj_operations_sanitize_settings( array() );
+$empty_merged      = gj_operations_merge_config( $raw, $empty_description['settings'] );
+gj_operations_assert( ! isset( $empty_merged['features']['seo_description'] ), 'an empty description does not create meta text' );
+gj_operations_assert( '' === $empty_description['settings']['seo']['description'], 'the meta description setting starts blank' );
+
+$seo_form = gj_operations_sanitize_settings(
+	array(
+		'seo_description' => 'New cloth and jewellery this season.',
+	)
+);
+gj_operations_assert( 'New cloth and jewellery this season.' === $seo_form['settings']['seo']['description'], 'owner meta description is stored' );
+$seo_merged = gj_operations_merge_config( $raw, $seo_form['settings'] );
+gj_operations_assert( 'New cloth and jewellery this season.' === $seo_merged['features']['seo_description'], 'owner meta description overlays the feature value' );
+gj_operations_assert( 'PKR' === $seo_merged['store']['currency'], 'meta description does not change currency' );
+gj_operations_assert( '' === gj_operations_resolve_seo_description( '', '' ), 'missing seo description stays empty' );
+gj_operations_assert( 'New cloth and jewellery this season.' === gj_operations_resolve_seo_description( 'New cloth and jewellery this season.', 'Theme sentence' ), 'the saved description is the one that is printed' );
+gj_operations_assert( 'Theme sentence' === gj_operations_resolve_seo_description( '', 'Theme sentence' ), 'a blank owner field keeps the theme sentence' );
+
+$feature_raw = array(
+	'features' => array(
+		'seo_description' => '',
+		'swatches'        => 'yes',
+	),
+	'store'    => array(
+		'currency' => 'PKR',
+	),
+);
+$blank_merged = gj_operations_merge_config( $feature_raw, $empty_description['settings'] );
+gj_operations_assert( '' === $blank_merged['features']['seo_description'], 'blank description does not invent meta text' );
+gj_operations_assert( 'yes' === $blank_merged['features']['swatches'], 'other feature switches stay in place' );
+
+$bad_seo = gj_operations_sanitize_settings( array( 'seo_description' => 'Visit https://spam.test today' ) );
+gj_operations_assert( '' === $bad_seo['settings']['seo']['description'], 'a description with a web address is not stored' );
+gj_operations_assert( in_array( 'seo.description', $bad_seo['rejected'], true ), 'a description with a web address is reported' );
+gj_operations_assert( array() === gj_operations_description_meta( '', false ), 'empty seo description adds no meta tag' );
+gj_operations_assert( array() === gj_operations_description_meta( 'New cloth and jewellery this season.', true ), 'an SEO plugin blocks the description tag' );
+$one_description = gj_operations_description_meta( 'New cloth and jewellery this season.', false );
+gj_operations_assert( 1 === count( $one_description ) && 'description' === $one_description[0]['name'], 'a supplied description is one meta tag' );
+
+$printed_empty = gj_operations_single_description_meta(
+	array_merge(
+		gj_operations_social_tags(
+			array(
+				'title'       => 'Shop',
+				'description' => '',
+				'url'         => 'https://shop.example/',
+				'type'        => 'website',
+			)
+		),
+		gj_operations_description_meta( '', false )
+	)
+);
+$empty_count = 0;
+foreach ( $printed_empty as $tag ) {
+	if ( 'description' === $tag['name'] || 'og:description' === $tag['name'] || 'twitter:description' === $tag['name'] ) {
+		$empty_count++;
+	}
+}
+gj_operations_assert( 0 === $empty_count, 'no extra description while seo description is empty' );
+
+$printed_once = gj_operations_single_description_meta(
+	array_merge(
+		gj_operations_social_tags(
+			array(
+				'title'       => 'Shop',
+				'description' => '',
+				'url'         => 'https://shop.example/',
+				'type'        => 'website',
+			)
+		),
+		gj_operations_description_meta( 'New cloth and jewellery this season.', false ),
+		gj_operations_description_meta( 'New cloth and jewellery this season.', false )
+	)
+);
+$once_count   = 0;
+$once_content = '';
+foreach ( $printed_once as $tag ) {
+	if ( 'description' === $tag['name'] || 'og:description' === $tag['name'] || 'twitter:description' === $tag['name'] ) {
+		$once_count++;
+		$once_content = $tag['content'];
+	}
+}
+gj_operations_assert( 1 === $once_count && 'New cloth and jewellery this season.' === $once_content, 'a supplied description appears once' );
+
+$collapsed = gj_operations_single_description_meta(
+	array(
+		array(
+			'attribute' => 'name',
+			'name'      => 'description',
+			'content'   => 'One',
+		),
+		array(
+			'attribute' => 'property',
+			'name'      => 'og:description',
+			'content'   => 'One',
+		),
+		array(
+			'attribute' => 'name',
+			'name'      => 'description',
+			'content'   => 'Two',
+		),
+		array(
+			'attribute' => 'property',
+			'name'      => 'og:title',
+			'content'   => 'Shop',
+		),
+	)
+);
+$collapsed_names = array();
+foreach ( $collapsed as $tag ) {
+	$collapsed_names[] = $tag['name'];
+}
+gj_operations_assert( array( 'description', 'og:title' ) === $collapsed_names, 'repeated description tags collapse to one element' );
+
+$merch_defaults = gj_operations_default_settings();
+gj_operations_assert( 'no' === $merch_defaults['merchandising']['seasonal']['enabled'], 'seasonal campaigns start off' );
+gj_operations_assert( array() === $merch_defaults['merchandising']['occasions']['terms'], 'occasion terms start empty' );
+gj_operations_assert( array() === $merch_defaults['merchandising']['colours']['terms'], 'colour collections start empty' );
+gj_operations_assert( array() === $merch_defaults['merchandising']['gifts']['bands'], 'gift bands start empty' );
+gj_operations_assert( '' === $merch_defaults['merchandising']['gifts']['collection'], 'gift collection slug starts empty' );
+gj_operations_assert( array() === $merch_defaults['merchandising']['lookbooks']['pages'], 'lookbook pages start empty' );
+$hidden = gj_operations_public_merchandising( $merch_defaults );
+gj_operations_assert( 'no' === $hidden['seasonal']['enabled'] && array() === $hidden['occasions']['terms'], 'disabled merchandising is not published' );
+$replaced = gj_operations_apply_merchandising(
+	array(
+		'seasonal' => array(
+			'enabled'    => 'yes',
+			'categories' => array( 'eid', 'wedding', 'festive' ),
+		),
+	),
+	$merch_defaults
+);
+gj_operations_assert( array() === $replaced['seasonal']['categories'] && 'no' === $replaced['seasonal']['enabled'], 'owner settings replace a hardcoded campaign list' );
+
+$campaign = gj_operations_sanitize_settings(
+	array(
+		'merchandising' => array(
+			'seasonal'  => array(
+				'enabled'    => 'yes',
+				'heading'    => 'This season',
+				'intro'      => 'Visit https://spam.test',
+				'categories' => "Eid\nEid\nwedding\n!!!\nsummer\nwinter\nbridal\nformal\nextra",
+			),
+			'occasions' => array(
+				'enabled' => 'yes',
+				'heading' => 'By occasion',
+				'terms'   => 'mehndi, baraat',
+			),
+			'colours'   => array(
+				'enabled' => 'no',
+				'heading' => 'By colour',
+				'terms'   => 'gold',
+			),
+			'gifts'     => array(
+				'enabled'    => 'yes',
+				'heading'    => 'Gifts',
+				'collection' => 'gift-sets',
+				'bands'      => array(
+					array(
+						'label' => 'No prices',
+						'min'   => '',
+						'max'   => '',
+					),
+					array(
+						'label' => 'Zero',
+						'min'   => '0',
+						'max'   => '5000',
+					),
+					array(
+						'label' => 'Reversed',
+						'min'   => '8000',
+						'max'   => '2000',
+					),
+					array(
+						'label'      => 'From the owner',
+						'min'        => '2000',
+						'max'        => '8000',
+						'collection' => 'gift-sets',
+					),
+					array(
+						'label' => 'Open top',
+						'min'   => '9000',
+						'max'   => '',
+					),
+					array(
+						'label' => 'Open bottom',
+						'min'   => '',
+						'max'   => '1500',
+					),
+					array(
+						'label' => 'Fourth',
+						'min'   => '3000',
+						'max'   => '4000',
+					),
+					array(
+						'label' => 'Overflow',
+						'min'   => '5000',
+						'max'   => '6000',
+					),
+				),
+			),
+			'lookbooks' => array(
+				'enabled' => 'yes',
+				'pages'   => "spring-lookbook\n42\nspring-lookbook",
+			),
+		),
+	)
+);
+gj_operations_assert( in_array( 'merchandising.seasonal.intro', $campaign['rejected'], true ), 'a campaign introduction with a web address is rejected' );
+gj_operations_assert( in_array( 'merchandising.seasonal.categories.duplicate', $campaign['rejected'], true ), 'a repeated campaign slug is reported' );
+gj_operations_assert( in_array( 'merchandising.seasonal.categories', $campaign['rejected'], true ), 'a campaign slug of symbols is reported' );
+gj_operations_assert( in_array( 'merchandising.seasonal.categories.limit', $campaign['rejected'], true ), 'the campaign slug limit is reported' );
+gj_operations_assert( array( 'eid', 'wedding', 'summer', 'winter', 'bridal', 'formal' ) === $campaign['settings']['merchandising']['seasonal']['categories'], 'six owner category slugs are stored' );
+gj_operations_assert( array( 'mehndi', 'baraat' ) === $campaign['settings']['merchandising']['occasions']['terms'], 'owner occasion slugs are stored' );
+gj_operations_assert( array( 'gold' ) === $campaign['settings']['merchandising']['colours']['terms'], 'a colour slug is kept while the section is off' );
+gj_operations_assert( in_array( 'merchandising.gifts.bands.price', $campaign['rejected'], true ), 'a gift row with blank prices is not a band' );
+gj_operations_assert( in_array( 'merchandising.gifts.bands', $campaign['rejected'], true ), 'a zero gift price is rejected' );
+gj_operations_assert( in_array( 'merchandising.gifts.bands.order', $campaign['rejected'], true ), 'a reversed gift band is rejected' );
+gj_operations_assert( in_array( 'merchandising.gifts.bands.limit', $campaign['rejected'], true ), 'the gift band limit is reported' );
+gj_operations_assert( 4 === count( $campaign['settings']['merchandising']['gifts']['bands'] ), 'four priced gift bands are stored' );
+gj_operations_assert( '2000' === $campaign['settings']['merchandising']['gifts']['bands'][0]['min'] && '8000' === $campaign['settings']['merchandising']['gifts']['bands'][0]['max'], 'an owner gift band keeps both bounds' );
+gj_operations_assert( '9000' === $campaign['settings']['merchandising']['gifts']['bands'][1]['min'] && '' === $campaign['settings']['merchandising']['gifts']['bands'][1]['max'], 'a one-sided gift band keeps the blank side blank' );
+gj_operations_assert( array( 'spring-lookbook' ) === $campaign['settings']['merchandising']['lookbooks']['pages'], 'a lookbook page slug is stored' );
+gj_operations_assert( in_array( 'merchandising.lookbooks.pages', $campaign['rejected'], true ), 'a numeric lookbook value is not stored as a product id' );
+gj_operations_assert( in_array( 'merchandising.lookbooks.pages.duplicate', $campaign['rejected'], true ), 'a repeated lookbook slug is reported' );
+
+$campaign_again = gj_operations_sanitize_settings( $campaign['settings'] );
+gj_operations_assert( $campaign_again['settings']['merchandising'] === $campaign['settings']['merchandising'], 'merchandising settings survive a second read' );
+$published = gj_operations_public_merchandising( $campaign['settings'] );
+gj_operations_assert( array( 'eid', 'wedding', 'summer', 'winter', 'bridal', 'formal' ) === $published['seasonal']['categories'], 'an enabled campaign publishes the saved categories' );
+gj_operations_assert( array() === $published['colours']['terms'] && 'no' === $published['colours']['enabled'], 'a disabled colour collection is not published' );
+gj_operations_assert( array( 'spring-lookbook' ) === $published['lookbooks']['pages'], 'an enabled lookbook publishes page slugs' );
+foreach ( $published['gifts']['bands'] as $band ) {
+	gj_operations_assert( '' !== $band['min'] || '' !== $band['max'], 'a published gift band has a price the owner entered' );
+}
+$guarded_campaign = gj_operations_merge_config( $raw, $campaign['settings'] );
+gj_operations_assert( 'PKR' === $guarded_campaign['store']['currency'], 'merchandising cannot change currency' );
+gj_operations_assert( '' === $guarded_campaign['whatsapp']['number'], 'merchandising cannot add a WhatsApp number' );
+gj_operations_assert( 'cod' === $guarded_campaign['store']['payment_gateway'], 'merchandising cannot change the payment gateway' );
+
 /**
  * json_encode stand-in so the test file does not need WordPress.
  *

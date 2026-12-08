@@ -127,6 +127,7 @@ class FS_Operations_Admin {
 			'secondary_label',
 			'secondary_url',
 			'featured_intro',
+			'seo_description',
 			'gsc_token',
 			'share_image_id',
 			'ga_id',
@@ -152,6 +153,9 @@ class FS_Operations_Admin {
 		if ( ! is_array( $templates ) ) {
 			$templates = array();
 		}
+		$merchandising = isset( $_POST['merchandising'] ) ? wp_unslash( $_POST['merchandising'] ) : array();
+		$input['merchandising'] = is_array( $merchandising ) ? $merchandising : array();
+
 		$input['couriers'] = array();
 		$count = min( 8, max( count( $names ), count( $templates ) ) );
 		for ( $i = 0; $i < $count; $i++ ) {
@@ -276,6 +280,8 @@ class FS_Operations_Admin {
 		self::text_row( 'featured_intro', __( 'Featured introduction', 'fs-operations' ), $settings['promo']['featured_intro'], '' );
 		echo '</table>';
 
+		self::render_merchandising( $settings, $screens );
+
 		echo '<h2>' . esc_html__( 'Sales, stock, coupons, and products', 'fs-operations' ) . '</h2>';
 		echo '<ul>';
 		self::screen_link( $screens['sales'], __( 'WooCommerce sales overview', 'fs-operations' ) );
@@ -312,6 +318,13 @@ class FS_Operations_Admin {
 			echo '</ul>';
 		}
 		echo '<p>' . esc_html__( 'WooCommerce adds products to the core sitemap. This plugin does not write a second sitemap file.', 'fs-operations' ) . '</p>';
+
+		echo '<h2>' . esc_html__( 'Search description', 'fs-operations' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Leave the description blank and the shop does not add a description tag. A saved sentence is printed once, and only when no other SEO plugin is active. Product text is not copied into that tag.', 'fs-operations' ) . '</p>';
+		self::table_open();
+		$seo_description = isset( $settings['seo']['description'] ) ? (string) $settings['seo']['description'] : '';
+		self::text_row( 'seo_description', __( 'Meta description', 'fs-operations' ), $seo_description, __( 'One sentence. Web addresses are rejected. WordPress still supplies the document title.', 'fs-operations' ) );
+		echo '</table>';
 
 		echo '<h2>' . esc_html__( 'Search Console', 'fs-operations' ) . '</h2>';
 		self::table_open();
@@ -382,6 +395,136 @@ class FS_Operations_Admin {
 	}
 
 	/**
+	 * Merchandising presentation. Product records stay on the WooCommerce screens.
+	 *
+	 * @param array<string, mixed> $settings Sanitized settings.
+	 * @param array<string, string> $screens Native admin paths.
+	 * @return void
+	 */
+	private static function render_merchandising( $settings, $screens ) {
+		$merchandising = ( isset( $settings['merchandising'] ) && is_array( $settings['merchandising'] ) ) ? $settings['merchandising'] : gj_operations_merchandising_defaults();
+		$seasonal      = ( isset( $merchandising['seasonal'] ) && is_array( $merchandising['seasonal'] ) ) ? $merchandising['seasonal'] : array();
+		$occasions     = ( isset( $merchandising['occasions'] ) && is_array( $merchandising['occasions'] ) ) ? $merchandising['occasions'] : array();
+		$colours       = ( isset( $merchandising['colours'] ) && is_array( $merchandising['colours'] ) ) ? $merchandising['colours'] : array();
+		$gifts         = ( isset( $merchandising['gifts'] ) && is_array( $merchandising['gifts'] ) ) ? $merchandising['gifts'] : array();
+		$lookbooks     = ( isset( $merchandising['lookbooks'] ) && is_array( $merchandising['lookbooks'] ) ) ? $merchandising['lookbooks'] : array();
+		$bands         = ( isset( $gifts['bands'] ) && is_array( $gifts['bands'] ) ) ? $gifts['bands'] : array();
+		while ( count( $bands ) < 4 ) {
+			$bands[] = array(
+				'label'      => '',
+				'min'        => '',
+				'max'        => '',
+				'collection' => '',
+			);
+		}
+
+		echo '<h2>' . esc_html__( 'Merchandising', 'fs-operations' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Create the products, categories, attributes, pages, and photographs in WordPress and WooCommerce. This screen stores the slugs and labels the homepage may show. It does not keep a second product list, and it does not fill in a price or a delivery promise.', 'fs-operations' ) . '</p>';
+		echo '<ul>';
+		self::screen_link( $screens['products'], __( 'Products, including linked products and grouped products', 'fs-operations' ) );
+		self::screen_link( $screens['categories'], __( 'Product categories', 'fs-operations' ) );
+		self::screen_link( $screens['attributes'], __( 'Product attributes', 'fs-operations' ) );
+		self::screen_link( $screens['pages'], __( 'Pages, including lookbooks', 'fs-operations' ) );
+		self::screen_link( $screens['media'], __( 'Media Library photographs', 'fs-operations' ) );
+		self::screen_link( $screens['coupons'], __( 'Seasonal coupon dates', 'fs-operations' ) );
+		echo '</ul>';
+
+		echo '<h3>' . esc_html__( 'Seasonal campaigns', 'fs-operations' ) . '</h3>';
+		echo '<p>' . esc_html__( 'Create a product category for the campaign, then enter its slug. Leave the section off, or leave the slug list empty, and the campaign stays off the homepage. A dated discount is a WooCommerce coupon.', 'fs-operations' ) . '</p>';
+		echo '<table class="form-table" role="presentation">';
+		self::check_row( 'merchandising[seasonal][enabled]', __( 'Show seasonal campaigns', 'fs-operations' ), isset( $seasonal['enabled'] ) ? (string) $seasonal['enabled'] : 'no', __( 'Use the category slugs below', 'fs-operations' ) );
+		self::text_row( 'merchandising[seasonal][heading]', __( 'Seasonal heading', 'fs-operations' ), isset( $seasonal['heading'] ) ? (string) $seasonal['heading'] : '', '' );
+		self::text_row( 'merchandising[seasonal][intro]', __( 'Seasonal introduction', 'fs-operations' ), isset( $seasonal['intro'] ) ? (string) $seasonal['intro'] : '', '' );
+		self::lines_row( 'merchandising[seasonal][categories]', __( 'Category slugs', 'fs-operations' ), self::slug_text( isset( $seasonal['categories'] ) ? $seasonal['categories'] : array() ), __( 'One product category slug per line, up to six. Use the slug from Products → Categories.', 'fs-operations' ) );
+		echo '</table>';
+
+		echo '<h3>' . esc_html__( 'Occasion collections', 'fs-operations' ) . '</h3>';
+		echo '<p>' . esc_html__( 'Add terms under Products → Attributes on the Occasion attribute. Enter those term slugs here. This screen does not create occasion names.', 'fs-operations' ) . '</p>';
+		echo '<table class="form-table" role="presentation">';
+		self::check_row( 'merchandising[occasions][enabled]', __( 'Show occasion collections', 'fs-operations' ), isset( $occasions['enabled'] ) ? (string) $occasions['enabled'] : 'no', __( 'Use the Occasion term slugs below', 'fs-operations' ) );
+		self::text_row( 'merchandising[occasions][heading]', __( 'Occasion heading', 'fs-operations' ), isset( $occasions['heading'] ) ? (string) $occasions['heading'] : '', '' );
+		self::text_row( 'merchandising[occasions][intro]', __( 'Occasion introduction', 'fs-operations' ), isset( $occasions['intro'] ) ? (string) $occasions['intro'] : '', '' );
+		self::lines_row( 'merchandising[occasions][terms]', __( 'Occasion term slugs', 'fs-operations' ), self::slug_text( isset( $occasions['terms'] ) ? $occasions['terms'] : array() ), __( 'One pa_occasion term slug per line. A slug with no matching term stays hidden.', 'fs-operations' ) );
+		echo '</table>';
+
+		echo '<h3>' . esc_html__( 'Colour collections', 'fs-operations' ) . '</h3>';
+		echo '<p>' . esc_html__( 'Colour terms stay on the Colour attribute. Enter the slugs to feature. Leave this off and the shop filter still belongs to the catalogue.', 'fs-operations' ) . '</p>';
+		echo '<table class="form-table" role="presentation">';
+		self::check_row( 'merchandising[colours][enabled]', __( 'Show colour collections', 'fs-operations' ), isset( $colours['enabled'] ) ? (string) $colours['enabled'] : 'no', __( 'Use the Colour term slugs below', 'fs-operations' ) );
+		self::text_row( 'merchandising[colours][heading]', __( 'Colour heading', 'fs-operations' ), isset( $colours['heading'] ) ? (string) $colours['heading'] : '', '' );
+		self::lines_row( 'merchandising[colours][terms]', __( 'Colour term slugs', 'fs-operations' ), self::slug_text( isset( $colours['terms'] ) ? $colours['terms'] : array() ), __( 'One pa_colour term slug per line.', 'fs-operations' ) );
+		echo '</table>';
+
+		echo '<h3>' . esc_html__( 'Gift collections and price bands', 'fs-operations' ) . '</h3>';
+		echo '<p>' . esc_html__( 'Create the gift products in WooCommerce, then enter the category slug. A price band needs a minimum, a maximum, or both, in whole rupees. A row with both prices blank is not saved. Delivery prices stay under Checkout and WhatsApp.', 'fs-operations' ) . '</p>';
+		echo '<table class="form-table" role="presentation">';
+		self::check_row( 'merchandising[gifts][enabled]', __( 'Show gift collections', 'fs-operations' ), isset( $gifts['enabled'] ) ? (string) $gifts['enabled'] : 'no', __( 'Use the collection and price bands below', 'fs-operations' ) );
+		self::text_row( 'merchandising[gifts][heading]', __( 'Gift heading', 'fs-operations' ), isset( $gifts['heading'] ) ? (string) $gifts['heading'] : '', '' );
+		self::text_row( 'merchandising[gifts][intro]', __( 'Gift introduction', 'fs-operations' ), isset( $gifts['intro'] ) ? (string) $gifts['intro'] : '', '' );
+		self::text_row( 'merchandising[gifts][collection]', __( 'Gift category slug', 'fs-operations' ), isset( $gifts['collection'] ) ? (string) $gifts['collection'] : '', __( 'Product category slug. Grouped products in that category stay in WooCommerce.', 'fs-operations' ) );
+		echo '</table>';
+		echo '<table class="widefat"><thead><tr><th>' . esc_html__( 'Band label', 'fs-operations' ) . '</th><th>' . esc_html__( 'Minimum rupees', 'fs-operations' ) . '</th><th>' . esc_html__( 'Maximum rupees', 'fs-operations' ) . '</th><th>' . esc_html__( 'Category slug', 'fs-operations' ) . '</th></tr></thead><tbody>';
+		$index = 0;
+		foreach ( $bands as $band ) {
+			if ( $index > 3 ) {
+				break;
+			}
+			$label = isset( $band['label'] ) ? (string) $band['label'] : '';
+			$min   = isset( $band['min'] ) ? (string) $band['min'] : '';
+			$max   = isset( $band['max'] ) ? (string) $band['max'] : '';
+			$slug  = isset( $band['collection'] ) ? (string) $band['collection'] : '';
+			echo '<tr><td><input type="text" name="merchandising[gifts][bands][' . esc_attr( (string) $index ) . '][label]" value="' . esc_attr( $label ) . '" maxlength="40" /></td>';
+			echo '<td><input type="text" name="merchandising[gifts][bands][' . esc_attr( (string) $index ) . '][min]" value="' . esc_attr( $min ) . '" inputmode="numeric" maxlength="9" /></td>';
+			echo '<td><input type="text" name="merchandising[gifts][bands][' . esc_attr( (string) $index ) . '][max]" value="' . esc_attr( $max ) . '" inputmode="numeric" maxlength="9" /></td>';
+			echo '<td><input type="text" name="merchandising[gifts][bands][' . esc_attr( (string) $index ) . '][collection]" value="' . esc_attr( $slug ) . '" maxlength="80" /></td></tr>';
+			$index++;
+		}
+		echo '</tbody></table>';
+
+		echo '<h3>' . esc_html__( 'Lookbooks', 'fs-operations' ) . '</h3>';
+		echo '<p>' . esc_html__( 'Write each lookbook as a WordPress page and link that page to published products. Enter the page slug here. A product ID is not accepted. An empty list features no lookbook.', 'fs-operations' ) . '</p>';
+		echo '<table class="form-table" role="presentation">';
+		self::check_row( 'merchandising[lookbooks][enabled]', __( 'Show lookbooks', 'fs-operations' ), isset( $lookbooks['enabled'] ) ? (string) $lookbooks['enabled'] : 'no', __( 'Use the page slugs below', 'fs-operations' ) );
+		self::lines_row( 'merchandising[lookbooks][pages]', __( 'Lookbook page slugs', 'fs-operations' ), self::slug_text( isset( $lookbooks['pages'] ) ? $lookbooks['pages'] : array() ), __( 'One published page slug per line, up to six.', 'fs-operations' ) );
+		echo '</table>';
+	}
+
+	/**
+	 * @param string[] $slugs Stored slugs.
+	 * @return string
+	 */
+	private static function slug_text( $slugs ) {
+		if ( ! is_array( $slugs ) ) {
+			return '';
+		}
+		$lines = array();
+		foreach ( $slugs as $slug ) {
+			if ( is_string( $slug ) && '' !== $slug ) {
+				$lines[] = $slug;
+			}
+		}
+
+		return implode( "\n", $lines );
+	}
+
+	/**
+	 * @param string $name        Field name.
+	 * @param string $label       Label.
+	 * @param string $value       Current value.
+	 * @param string $description Help text.
+	 * @return void
+	 */
+	private static function lines_row( $name, $label, $value, $description ) {
+		$id = 'gj-operations-' . sanitize_html_class( str_replace( array( '[', ']' ), '-', $name ) );
+		echo '<tr><th scope="row"><label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label></th><td>';
+		echo '<textarea class="large-text" rows="4" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '">' . esc_textarea( $value ) . '</textarea>';
+		if ( '' !== $description ) {
+			echo '<p class="description">' . esc_html( $description ) . '</p>';
+		}
+		echo '</td></tr>';
+	}
+
+	/**
 	 * @param string $name        Field name.
 	 * @param string $label       Label.
 	 * @param string $value       Current value.
@@ -389,8 +532,9 @@ class FS_Operations_Admin {
 	 * @return void
 	 */
 	private static function text_row( $name, $label, $value, $description ) {
-		echo '<tr><th scope="row"><label for="' . esc_attr( $name ) . '">' . esc_html( $label ) . '</label></th><td>';
-		echo '<input type="text" class="regular-text" id="' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '" />';
+		$id = 'gj-operations-' . sanitize_html_class( str_replace( array( '[', ']' ), '-', $name ) );
+		echo '<tr><th scope="row"><label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label></th><td>';
+		echo '<input type="text" class="regular-text" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '" />';
 		if ( '' !== $description ) {
 			echo '<p class="description">' . esc_html( $description ) . '</p>';
 		}

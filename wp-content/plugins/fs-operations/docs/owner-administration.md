@@ -16,6 +16,47 @@ The announcement box is the tagline the homepage already shows in the bar, the h
 
 Hero kicker, hero text, button labels, button links, and the featured introduction are saved on the same screen. They appear on the homepage after the storefront module reads them. Until then, changing those boxes does not change the buttons already drawn by the theme.
 
+## Merchandising
+
+Products, categories, attributes, pages, and photographs stay in WordPress and WooCommerce. **WooCommerce → Store operations** stores the slugs and labels the homepage may show. It does not keep a second product list. Leave a section unticked, or leave its slug list empty, and that section stays off the homepage. The screen does not fill in a price, a delivery charge, or a product fact.
+
+| Task | Where the record is created | What Store operations stores |
+| --- | --- | --- |
+| Matching garments and jewellery | Product editor → Linked Products, and Products → Categories | Nothing. Upsells and cross-sells stay on the product |
+| Occasion collection | Products → Attributes → Occasion (`pa_occasion`) | Term slugs, after you tick **Show occasion collections** |
+| Colour collection | Products → Attributes → Colour (`pa_colour`) | Term slugs, after you tick **Show colour collections** |
+| Lookbook | Pages → Add New | Page slugs, after you tick **Show lookbooks** |
+| Gift set | A product category or grouped products | The category slug and price bands, after you tick **Show gift collections** |
+| Seasonal promotion | A product category, plus a coupon when the promotion has dates | Category slugs, a heading, and an introduction |
+
+### Matching garments and jewellery
+
+Open the product. In **Linked Products**, choose upsells for the product page and cross-sells for the cart. Create the Garments and Jewellery categories under **Products → Categories**, and put each product in the category it belongs to. Photographs are the product image, the gallery, and the category thumbnail. Alt text is edited in the Media Library.
+
+### Occasion collections
+
+Add each occasion as a term on the Occasion attribute. Use the spelling the business chose. Assign that term on the product. Then tick **Show occasion collections** and enter those term slugs, one per line. A slug that does not match a real term stays hidden. This screen does not invent occasion names.
+
+### Colour collections
+
+Add each colour as a term on the Colour attribute. The catalogue uses the same terms for the shop filter and for swatches. Tick **Show colour collections** and enter the slugs to feature. Leave the section off and no colour collection is featured from this screen. The shop filter remains available from the catalogue.
+
+### Lookbooks
+
+Create a WordPress page. In the page content, link to the published products that belong in that look, or insert the WooCommerce products block for a category. Publish the page. Tick **Show lookbooks** and enter the page slug. Enter a page slug, not a product ID. An empty list features no lookbook. Editing the page is how the products in the look change.
+
+### Gift sets
+
+Create a product category for the gift sets, or create grouped products and file them in that category. Enter the category slug and tick **Show gift collections**. Each price band needs a label and a minimum, a maximum, or both, in whole rupees. Leave both prices blank and the row is not saved. A blank price does not become zero. Delivery prices are not entered here. Change those under **WooCommerce → Checkout and WhatsApp**.
+
+### Seasonal promotions
+
+Create a product category for the campaign and assign the products. Tick **Show seasonal campaigns**, enter a heading and an introduction, and enter the category slug. The homepage announcement, hero, and buttons stay in **Homepage promotion**. When the promotion needs a start date, an end date, or a code, create it under **Products → Coupons**. This screen does not store coupon codes.
+
+### Product facts and photographs
+
+Use the WooCommerce product fields for the name, short description, description, SKU, price, and stock. Size, colour, fabric, and care stay on the product and on **Products → Attributes**. Photographs are the product image and gallery. Set alt text in the Media Library. This plugin does not store a second product record.
+
 ## Reports, coupons, and products
 
 This screen does not draw charts or store coupon codes.
@@ -38,11 +79,15 @@ Tick **Use post name permalinks** once. The only structure this tick applies is 
 
 The sitemap is WordPress at `/wp-sitemap.xml`. It is ready when **Settings → Reading** does not discourage search engines and the site is WordPress 5.5 or newer. WooCommerce includes products. This plugin does not write another sitemap.
 
+## Search description
+
+Leave **Meta description** blank and the shop does not add a description tag. Save one sentence and that sentence is printed once. It is printed only when no other SEO plugin is active. Product text is not copied into that tag. WordPress still supplies the document title. A web address in the sentence is rejected.
+
 ## Product metadata
 
 Use the WooCommerce product fields: name, short description, description, SKU, price, stock, and the product image. Image alt text is edited in the Media Library.
 
-WooCommerce prints the product structured data. This plugin does not print a second product record. On the front page it can print an organization and website record from the business name and address. Social titles and descriptions use the product or page you are viewing. If another SEO plugin is active, this plugin stays out of the way.
+WooCommerce prints the product structured data. This plugin does not print a second product record. On the front page it can print an organization and website record from the business name and address. Social titles use the product or page you are viewing. If another SEO plugin is active, this plugin stays out of the way.
 
 Sharing image ID is the Media Library number of a fallback image. An ID that is not an image is refused.
 
@@ -82,3 +127,5 @@ Tick **Create the Journal page if it does not exist** to add a page with the slu
 - Courier names and the courier's real `https` tracking link
 - A static homepage choice before Journal can be the posts page
 - Real product names, prices, stock, and photographs in WooCommerce
+- Occasion terms, colour terms, gift categories, lookbook pages, and seasonal categories, if those collections will be shown
+- Whole-rupee gift bands, if a gift collection should be split by price
