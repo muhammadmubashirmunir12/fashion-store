@@ -19,15 +19,15 @@ Read shared files. Do not reformat them. Do not implement another role's area. D
 
 | Path | Owner | Rule |
 | --- | --- | --- |
-| `wp-content/themes/astra-child/functions.php`, `inc/`, `style.css`, `tools/check-theme.php`, `tools/package-theme.ps1`, `tools/package-release.ps1`, `.cursor/rules/`, `docs/DEPLOYMENT.md`, `PROJECT_MASTER.md`, `AGENTS.md`, `AGENT_TASKS.md`, `FINAL_PRODUCT_REQUIREMENTS.md`, `FEATURE_MATRIX.md`, `FINAL_AGENT_TASKS.md`, `README.md` | integrator | Shared bootstrap, brand config, and this contract |
+| `wp-content/themes/astra-child/functions.php`, `inc/`, `style.css`, `tools/check-theme.php`, `tools/package-theme.ps1`, `tools/package-release.ps1`, `.cursor/rules/`, `docs/DEPLOYMENT.md`, `PROJECT_MASTER.md`, `AGENTS.md`, `AGENT_TASKS.md`, `FINAL_PRODUCT_REQUIREMENTS.md`, `FEATURE_MATRIX.md`, `FINAL_AGENT_TASKS.md`, `FINAL_HANDOFF.md`, `README.md` | integrator | Shared bootstrap, brand config, and this contract |
 | `wp-content/plugins/fashion-store-catalogue/` | A catalogue | Attributes, filters, size guide, swatches, wishlist, recently viewed, quick preview |
 | `wp-content/themes/astra-child/modules/catalog/` | A catalogue | Frozen no-op. Do not seed products here |
 | `wp-content/plugins/fs-checkout/` | B checkout | Guest checkout, Cash on Delivery, Pakistan shipping, privacy note, WhatsApp links, coupons switch |
 | `wp-content/themes/astra-child/modules/checkout/` | B checkout | Frozen no-op |
 | `wp-content/themes/astra-child/modules/whatsapp/` | B checkout | Frozen no-op |
-| `DEPLOYMENT_GUIDE.md`, `TEST_PLAN.md`, `RELEASE_CHECKLIST.md`, `tools/qa/` | C release | Host limits, acceptance tests, packaging checks, recovery |
-| `wp-content/plugins/fs-operations/` | D operations | Fashion Store Operations. Option `gj_operations_settings`. Homepage copy through `gj_operations_homepage`. Courier meta `_gj_operations_courier` and `_gj_operations_tracking` |
-| `wp-content/themes/astra-child/modules/storefront/` | E storefront | Header, homepage sections, responsive presentation |
+| `DEPLOYMENT_GUIDE.md`, `TEST_PLAN.md`, `RELEASE_CHECKLIST.md`, `tools/qa/` | C release | Independent QA and test files. C is the only agent who may edit `tools/package-release.ps1` |
+| `wp-content/plugins/fs-operations/` | D operations | Fashion Store Operations, including `docs/owner-administration.md`. Option `gj_operations_settings`. Homepage copy through `gj_operations_homepage`. Courier meta `_gj_operations_courier` and `_gj_operations_tracking` |
+| `wp-content/themes/astra-child/modules/storefront/` | E storefront | Header, homepage sections, responsive presentation. E does not edit `functions.php`, `inc/`, or `style.css` |
 | `wp-content/themes/astra-child/modules/content/` | E storefront | About, Contact, Shipping, Returns, Privacy, and FAQ |
 | `wp-content/themes/fashion-store/` | nobody | Removed. Do not recreate this second child theme |
 
@@ -48,20 +48,28 @@ WooCommerce email and My Account templates stay in WooCommerce. Checkout present
 | Order tracking number | D | Admin meta on the order. Checkout does not collect it |
 | Document title | WordPress | D may add a meta description only when `features.seo_description` is non-empty |
 | Analytics script | D | Output only when `features.analytics_id` is non-empty. No script in the repository |
-| Packaging | C | `tools/package-release.ps1` holds the only archive lock |
+| Packaging | C | `tools/package-release.ps1` holds the only archive lock. A, B, D, and E do not run it |
 | Merge to `phase5/plan` | integrator | One branch at a time, after that owner's acceptance note |
+| Related products and cross-sells | A | `FS_Catalogue_Merchandising` may cap WooCommerce's own queries. No second relationship store |
+| Complete the Look | A and E | A keeps WooCommerce cross-sells. E may render those products. No new link table |
+| Shop by Occasion | A and E | A owns categories and tags. E may link to a category the owner created. Do not invent occasion names |
+| Fashion Lookbook | E | A WordPress page in the content module. Publish it only when the owner supplies the page |
+| Curated combinations | A and E | WooCommerce related products and grouped products. The catalogue cap stays at four until the integrator changes it |
 
 ## Feature switches
 
 `inc/config.php` group `features` defaults every new control to off or empty. Hide the control in that case. Do not invent a phone number, address, price, or analytics id to make a screen look finished.
 
-Plugin options keep their existing prefixes: `fs_catalogue_` and `fs_checkout_`. Operations uses `fs_store_ops_`. Theme modules keep `gj_{role}_` only where a module already has that prefix. Do not create a second option for the same fact.
+Plugin options keep their existing prefixes: `fs_catalogue_` and `fs_checkout_`. Operations uses `gj_operations_settings`. Theme modules keep `gj_{role}_` only where a module already has that prefix. Do not create a second option for the same fact.
 
 ## Concurrency
 
 - Work in the worktree named above. Do not commit from another agent's directory.
-- Do not run two packaging scripts. The release script already takes an exclusive lock on `dist/.pack.lock`.
-- Do not open or copy `fashion-store-runtime` databases into a worktree. SQLite stays the demonstration store on port 8080. MariaDB stays the compatibility store on port 8081.
+- Do not run two packaging scripts. The release script already takes an exclusive lock on `dist/.pack.lock`. Only C may start it.
+- Do not edit `wp-content/themes/astra-child/functions.php`, `inc/`, or `style.css` from an agent worktree. Those files stay with the integrator.
+- Do not open or copy `fashion-store-runtime` databases into a worktree.
+- Do not write the shared stores. SQLite on port 8080, MariaDB `fashion_store_mysql` on port 8081, and MariaDB `fashion_store_rc` on port 8082 stay as they are.
+- Each agent writes only its own empty database: `fashion_store_agent_a`, `fashion_store_agent_b`, `fashion_store_agent_c`, `fashion_store_agent_d`, or `fashion_store_agent_e`. Create that database locally when a test needs one. Do not point two agents at the same database.
 - Shared files are read-only for A–E. Stop and ask the integrator when a task needs one.
 
 ## Integration order
@@ -69,7 +77,7 @@ Plugin options keep their existing prefixes: `fs_catalogue_` and `fs_checkout_`.
 1. Integrator publishes this contract on `phase5/plan`.
 2. A and E may proceed together. A styles its widgets in the catalogue plugin. E does not style those widgets.
 3. B may proceed beside them. B does not change order meta that D owns.
-4. D starts after the integrator has confirmed the `fs-store-ops` path. D does not edit checkout.
+4. D may edit `wp-content/plugins/fs-operations/` only. D does not edit checkout.
 5. C adds tests in parallel but signs the release only after the touched branch has passed the gate below.
 6. The integrator merges A, then E, then B, then D, then C's test updates. Re-run the COD smoke after B or A merges.
 
