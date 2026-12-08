@@ -55,4 +55,16 @@ return array(
 		'cod_description' => 'Pay in cash when your order arrives.',
 		'shipping_note'   => '',
 	),
+	'features' => array(
+		// Phase 5 switches. "no" or an empty value keeps the control hidden.
+		// Agents read these keys. Only the integrator adds new ones.
+		'swatches'         => 'no',
+		'wishlist'         => 'no',
+		'recently_viewed'  => 'no',
+		'quick_preview'    => 'no',
+		'size_guide'       => '',
+		'faqs'             => array(),
+		'analytics_id'     => '',
+		'seo_description'  => '',
+	),
 );

@@ -1,55 +1,94 @@
 # Agent contract
 
-Five development agents share this repository. Each chat still uses one role below and edits only that role's paths.
+Phase 5 replaces the launch letter map. The approved store baseline remains `42a9453fe3c86dd40367fef71d8b46b4986f7806`, tag `pre-phase5`. Do not rebuild that store.
 
-| Agent | Role | Owns |
-| --- | --- | --- |
-| A | architect | Child-theme bootstrap, `inc/config.php`, `PROJECT_MASTER.md`, `AGENTS.md`, `AGENT_TASKS.md` |
-| B | storefront and content | `modules/storefront/`, `modules/content/` |
-| C | catalog | `wp-content/plugins/fashion-store-catalogue/` and the frozen catalog stub |
-| D | checkout and whatsapp | `wp-content/plugins/fs-checkout/` and the frozen checkout and WhatsApp stubs |
-| E | release | `DEPLOYMENT_GUIDE.md`, `TEST_PLAN.md`, `RELEASE_CHECKLIST.md`, `tools/qa/` |
+The integrator owns shared files. Implementation chats use one role below and one worktree. Edit only that role's paths.
 
-Each chat has one role: `architect`, `catalog`, `content`, `storefront`, `checkout`, or `whatsapp`. Stay inside that role's paths. Read shared files. Do not reformat them.
+| Agent | Role | Branch | Worktree |
+| --- | --- | --- | --- |
+| Integrator | Shared bootstrap and merge | `phase5/plan` | `C:/Fashion Store` |
+| A | catalogue | `phase5/agent-a` | `C:/FashionStore-worktrees/agent-a` |
+| B | checkout | `phase5/agent-b` | `C:/FashionStore-worktrees/agent-b` |
+| C | release | `phase5/agent-c` | `C:/FashionStore-worktrees/agent-c` |
+| D | operations | `phase5/agent-d` | `C:/FashionStore-worktrees/agent-d` |
+| E | storefront | `phase5/agent-e` | `C:/FashionStore-worktrees/agent-e` |
 
-Do not implement another role's area. The architect integrates only after each owner reports their tree ready. Do not start a second copy of a feature that already has a directory below.
+Read shared files. Do not reformat them. Do not implement another role's area. Do not push or deploy.
 
 ## Ownership
 
 | Path | Owner | Rule |
 | --- | --- | --- |
-| `wp-content/themes/astra-child/functions.php`, `inc/`, `style.css`, `tools/check-theme.php`, `tools/package-theme.ps1`, `.cursor/rules/`, `docs/DEPLOYMENT.md`, `PROJECT_MASTER.md`, `AGENTS.md`, `AGENT_TASKS.md`, `README.md` | architect | Shared bootstrap and brand config |
-| `wp-content/themes/astra-child/modules/content/` | content | About, Contact, Shipping, and Returns pages |
-| `wp-content/themes/astra-child/modules/catalog/` | catalog | Frozen no-op. Do not seed products here |
-| `wp-content/themes/astra-child/modules/storefront/` | storefront | Homepage and storefront presentation |
-| `wp-content/themes/astra-child/modules/checkout/` | checkout | Frozen no-op |
-| `wp-content/themes/astra-child/modules/whatsapp/` | whatsapp | Frozen no-op |
-| `wp-content/plugins/fashion-store-catalogue/` | catalog | Categories, attributes, and shop filters |
+| `wp-content/themes/astra-child/functions.php`, `inc/`, `style.css`, `tools/check-theme.php`, `tools/package-theme.ps1`, `tools/package-release.ps1`, `.cursor/rules/`, `docs/DEPLOYMENT.md`, `PROJECT_MASTER.md`, `AGENTS.md`, `AGENT_TASKS.md`, `FINAL_PRODUCT_REQUIREMENTS.md`, `FEATURE_MATRIX.md`, `FINAL_AGENT_TASKS.md`, `README.md` | integrator | Shared bootstrap, brand config, and this contract |
+| `wp-content/plugins/fashion-store-catalogue/` | A catalogue | Attributes, filters, size guide, swatches, wishlist, recently viewed, quick preview |
+| `wp-content/themes/astra-child/modules/catalog/` | A catalogue | Frozen no-op. Do not seed products here |
+| `wp-content/plugins/fs-checkout/` | B checkout | Guest checkout, Cash on Delivery, Pakistan shipping, privacy note, WhatsApp links, coupons switch |
+| `wp-content/themes/astra-child/modules/checkout/` | B checkout | Frozen no-op |
+| `wp-content/themes/astra-child/modules/whatsapp/` | B checkout | Frozen no-op |
+| `DEPLOYMENT_GUIDE.md`, `TEST_PLAN.md`, `RELEASE_CHECKLIST.md`, `tools/qa/` | C release | Host limits, acceptance tests, packaging checks, recovery |
+| `wp-content/plugins/fs-store-ops/` | D operations | SEO text, analytics slot, courier tracking meta, admin report. Create this plugin only. Do not add a second admin plugin |
+| `wp-content/themes/astra-child/modules/storefront/` | E storefront | Header, homepage sections, responsive presentation |
+| `wp-content/themes/astra-child/modules/content/` | E storefront | About, Contact, Shipping, Returns, Privacy, and FAQ |
 | `wp-content/themes/fashion-store/` | nobody | Removed. Do not recreate this second child theme |
-| `wp-content/plugins/fs-checkout/` | checkout | Cash on Delivery, Pakistan shipping, privacy note, and WhatsApp links |
-| `DEPLOYMENT_GUIDE.md`, `TEST_PLAN.md`, `RELEASE_CHECKLIST.md`, `tools/qa/` | release | Host limits, packaging checks, and the no-go gate |
 
-Paths are from the repository root.
+Paths are from the repository root. The active child theme is `astra-child`. Its router loads `modules/storefront/templates/front-page.php` for the front page.
 
-The active child theme is `astra-child`. Its router loads `modules/storefront/templates/front-page.php` for the front page. Do not create a second child theme.
+WooCommerce email and My Account templates stay in WooCommerce. Checkout presentation stays in `fs-checkout` through hooks. Do not copy core checkout templates into the child theme.
 
-WooCommerce email and My Account templates stay in WooCommerce. Checkout presentation stays in `fs-checkout` through hooks. Do not copy core checkout templates into either child theme.
+## One owner for each shared interface
 
-## Shared hooks and options
+| Interface | Owner | Contract |
+| --- | --- | --- |
+| `gj_config()` and `features.*` | integrator | Others may read. A new key is an integrator change |
+| Palette and public business text | integrator | Empty business fields stay empty |
+| Homepage markup | E | Reads config and WooCommerce products. Does not query orders |
+| Categories, attributes, shop filters | A | Catalogue plugin is the only writer |
+| Delivery zones and WhatsApp number | B | Option `fs_checkout_settings`. Theme `whatsapp.number` stays empty |
+| Cash on Delivery | B | WooCommerce core gateway. No payment gateway class |
+| Order tracking number | D | Admin meta on the order. Checkout does not collect it |
+| Document title | WordPress | D may add a meta description only when `features.seo_description` is non-empty |
+| Analytics script | D | Output only when `features.analytics_id` is non-empty. No script in the repository |
+| Packaging | C | `tools/package-release.ps1` holds the only archive lock |
+| Merge to `phase5/plan` | integrator | One branch at a time, after that owner's acceptance note |
 
-Register hooks inside `gj_{role}_register()` at `gj_module_hook_priority( '{role}' )`.
+## Feature switches
 
-| Module | Priority |
-| --- | --- |
-| catalog | 20 |
-| content | 30 |
-| storefront | 40 |
-| checkout | 50 |
-| whatsapp | 60 |
+`inc/config.php` group `features` defaults every new control to off or empty. Hide the control in that case. Do not invent a phone number, address, price, or analytics id to make a screen look finished.
 
-Options and transients use `gj_{role}_`. Reserved seed options are `gj_catalog_seeded`, `gj_content_seeded`, and `gj_checkout_seeded`.
+Plugin options keep their existing prefixes: `fs_catalogue_` and `fs_checkout_`. Operations uses `fs_store_ops_`. Theme modules keep `gj_{role}_` only where a module already has that prefix. Do not create a second option for the same fact.
 
-Read configuration with `gj_config( 'brand.name' )`. Public output goes through `gj_public_config()`, `gj_text()`, `gj_email()`, `gj_phone()`, and `gj_http_url()`. WhatsApp links use `gj_whatsapp_url()` and `gj_whatsapp_product_message()`. An empty number means there is no link.
+## Concurrency
+
+- Work in the worktree named above. Do not commit from another agent's directory.
+- Do not run two packaging scripts. The release script already takes an exclusive lock on `dist/.pack.lock`.
+- Do not open or copy `fashion-store-runtime` databases into a worktree. SQLite stays the demonstration store on port 8080. MariaDB stays the compatibility store on port 8081.
+- Shared files are read-only for A–E. Stop and ask the integrator when a task needs one.
+
+## Integration order
+
+1. Integrator publishes this contract on `phase5/plan`.
+2. A and E may proceed together. A styles its widgets in the catalogue plugin. E does not style those widgets.
+3. B may proceed beside them. B does not change order meta that D owns.
+4. D starts after the integrator has confirmed the `fs-store-ops` path. D does not edit checkout.
+5. C adds tests in parallel but signs the release only after the touched branch has passed the gate below.
+6. The integrator merges A, then E, then B, then D, then C's test updates. Re-run the COD smoke after B or A merges.
+
+## Release gate
+
+A feature is not functional until the owner has executed its acceptance check in `FINAL_AGENT_TASKS.md` and C has recorded the result in `TEST_PLAN.md`. Until then the switch stays off. Existing COD, cart, catalogue, and WhatsApp behaviour stays as it is. An unverified change that breaks those paths is not merged.
+
+## Standards
+
+- PHP 7.4 or newer, and the same code must run on PHP 8.4. Tabs. Named callbacks. Text domain `garments-jewellery`.
+- Every theme and plugin PHP file starts with `defined( 'ABSPATH' ) || exit;`.
+- Escape output and sanitize input. Nonces and capability checks protect writes. SQL goes through `$wpdb->prepare()`.
+- Module files must not `require` a path that contains `../`.
+- Prefer a WooCommerce hook or setting over new code. Do not edit WordPress core, WooCommerce core, or the Astra parent.
+- Do not add a payment gateway class. Do not call a paid or remote API. WhatsApp is a `wa.me` link.
+- Do not commit credentials, uploads, orders, or `wp-config.php`.
+- Do not deploy from an agent session.
+- Run `php tools/check-theme.php` before handing work back.
+- Prefix CSS with `.gj-store .gj-{role}` or the plugin's existing prefix. Use `var(--gj-color-*)`. Do not copy hex values into module CSS.
 
 Enqueue a module stylesheet like this:
 
@@ -65,34 +104,27 @@ if ( is_readable( $path ) ) {
 }
 ```
 
-Prefix CSS with `.gj-store .gj-{role}`. Use `var(--gj-color-*)`. Do not copy hex values into module CSS.
+Register theme-module hooks inside `gj_{role}_register()` at `gj_module_hook_priority( '{role}' )`.
 
-## Standards
-
-- PHP 7.4 or newer. Tabs. Named callbacks. Text domain `garments-jewellery`.
-- Every theme PHP file starts with `defined( 'ABSPATH' ) || exit;`.
-- Escape output and sanitize input. Nonces and capability checks protect writes. SQL goes through `$wpdb->prepare()`.
-- Module files must not `require` a path that contains `../`.
-- Do not edit WordPress core, WooCommerce core, or the Astra parent.
-- Do not add a payment gateway class. Cash on Delivery is the WooCommerce gateway.
-- Do not call a paid API. WhatsApp is a `wa.me` link.
-- Do not commit credentials, uploads, orders, or `wp-config.php`.
-- Do not deploy from an agent session.
-- Run `php tools/check-theme.php` before handing work back.
-
-A new config key, a new module slug, or a shared-file change goes back to the architect. Do not widen your folder to get around that.
+| Module | Priority |
+| --- | --- |
+| catalog | 20 |
+| content | 30 |
+| storefront | 40 |
+| checkout | 50 |
+| whatsapp | 60 |
 
 ## One source for each fact
 
 | Fact | Source |
 | --- | --- |
-| Theme palette and public business text | `wp-content/themes/astra-child/inc/config.php` through `gj_config()` |
+| Theme palette, public business text, and feature switches | `inc/config.php` through `gj_config()` |
 | Homepage copy | `modules/storefront/` and `gj_config()` |
-| WhatsApp number and order-button text | Fashion Store Checkout option `fs_checkout_settings` (`whatsapp_number`, `whatsapp_intro`). Theme `whatsapp.number` stays empty |
+| WhatsApp number and order-button text | `fs_checkout_settings` (`whatsapp_number`, `whatsapp_intro`) |
+| Delivery prices | `fs_checkout_settings` zones. A blank cost is not a free rate |
 | Categories and attributes | `fashion-store-catalogue` |
-
-Do not add a third copy of the phone number, palette, or category tree. The active child theme is `astra-child`. Integration still has to copy the catalogue plugin into `wp-content/plugins/` when the catalog agent has stopped editing it.
+| Courier tracking number | `fs-store-ops` order meta |
 
 ## Conflict rule
 
-If a task needs a file you do not own, stop and report the needed change. Do not edit the file "temporarily." Parallel chats are safe only while this map stays intact.
+If a task needs a file you do not own, stop and report the needed change. Do not edit the file temporarily. Parallel chats are safe only while each chat stays in its own worktree and this map stays intact.

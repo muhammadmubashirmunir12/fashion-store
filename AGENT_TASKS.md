@@ -1,5 +1,7 @@
 # Agent tasks
 
+Phase 5 uses `FINAL_AGENT_TASKS.md`. The table below is the completed launch record. Do not start a second copy of T1–T5.
+
 Status of the 60-minute launch. One agent chat takes one task. The architect task is done. T1–T5 can run at the same time. T6 starts when they are all ready.
 
 | ID | Owner | Status | Where the code lives |
