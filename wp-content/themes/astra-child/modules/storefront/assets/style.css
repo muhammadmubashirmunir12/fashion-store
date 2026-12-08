@@ -3,10 +3,37 @@
  * Colours come from the --gj-color-* tokens printed by the child theme.
  */
 
+html:has(body.gj-store) {
+	overflow-x: clip;
+}
+
 .gj-store .gj-storefront {
 	box-sizing: border-box;
 	color: var(--gj-color-text);
 	font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+.gj-store,
+.gj-store #page,
+.gj-store .site-content,
+.gj-store .ast-container,
+.gj-store .gj-storefront-header,
+.gj-store .gj-storefront-hero,
+.gj-store .gj-storefront-section,
+.gj-store .gj-storefront-footer {
+	max-width: 100%;
+}
+
+.gj-store .gj-storefront-bar,
+.gj-store .gj-storefront-tools,
+.gj-store .gj-storefront-logo,
+.gj-store .gj-storefront-wrap,
+.gj-store .gj-storefront-loop,
+.gj-store ul.products.gj-storefront-loop,
+.gj-store .gj-storefront-card,
+.gj-store ul.products li.product.gj-storefront-card {
+	min-width: 0;
+	max-width: 100%;
 }
 
 .gj-store .gj-storefront-wrap {
@@ -35,10 +62,15 @@
 }
 
 .gj-store .gj-storefront-button,
-.gj-store .gj-storefront-card .button,
+.gj-store .gj-storefront-card .button:not(.fs-catalogue-wishlist-toggle):not(.fs-catalogue-preview-open),
 .gj-store .gj-storefront-card .added_to_cart,
 .gj-store.gj-product div.product form.cart .button,
-.gj-store .gj-storefront-save-text button {
+.gj-store .gj-storefront-save-text button,
+.gj-store.woocommerce-cart a.button,
+.gj-store.woocommerce-cart button.button,
+.gj-store.woocommerce-checkout #place_order,
+.gj-store.woocommerce-checkout a.button,
+.gj-store .woocommerce-message a.button {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -70,14 +102,24 @@
 
 .gj-store .gj-storefront-button:hover,
 .gj-store .gj-storefront-button:focus-visible,
-.gj-store .gj-storefront-card .button:hover,
-.gj-store .gj-storefront-card .button:focus-visible,
+.gj-store .gj-storefront-card .button:not(.fs-catalogue-wishlist-toggle):not(.fs-catalogue-preview-open):hover,
+.gj-store .gj-storefront-card .button:not(.fs-catalogue-wishlist-toggle):not(.fs-catalogue-preview-open):focus-visible,
 .gj-store .gj-storefront-card .added_to_cart:hover,
 .gj-store .gj-storefront-card .added_to_cart:focus-visible,
 .gj-store.gj-product div.product form.cart .button:hover,
 .gj-store.gj-product div.product form.cart .button:focus-visible,
 .gj-store .gj-storefront-save-text button:hover,
-.gj-store .gj-storefront-save-text button:focus-visible {
+.gj-store .gj-storefront-save-text button:focus-visible,
+.gj-store.woocommerce-cart a.button:hover,
+.gj-store.woocommerce-cart a.button:focus-visible,
+.gj-store.woocommerce-cart button.button:hover,
+.gj-store.woocommerce-cart button.button:focus-visible,
+.gj-store.woocommerce-checkout #place_order:hover,
+.gj-store.woocommerce-checkout #place_order:focus-visible,
+.gj-store.woocommerce-checkout a.button:hover,
+.gj-store.woocommerce-checkout a.button:focus-visible,
+.gj-store .woocommerce-message a.button:hover,
+.gj-store .woocommerce-message a.button:focus-visible {
 	border-color: var(--gj-color-accent);
 	background: var(--gj-color-accent);
 	color: var(--gj-color-accent-contrast);
@@ -376,7 +418,7 @@
 	overflow: hidden;
 }
 
-.gj-store.gj-front .site-content > .ast-container {
+.gj-store.gj-front #content.site-content > .ast-container {
 	max-width: none;
 	padding-left: 0;
 	padding-right: 0;
@@ -560,7 +602,8 @@
 }
 
 .gj-store .gj-storefront-loop,
-.gj-store ul.products.gj-storefront-loop {
+.gj-store ul.products.gj-storefront-loop,
+.gj-store .ast-container .woocommerce ul.products.gj-storefront-loop {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 1.75rem 1.15rem;
@@ -602,6 +645,7 @@
 	font-size: 1.25rem;
 	font-weight: 500;
 	letter-spacing: 0.01em;
+	overflow-wrap: anywhere;
 }
 
 .gj-store .gj-storefront-card .price,
@@ -617,9 +661,9 @@
 	color: var(--gj-color-accent);
 }
 
-.gj-store .gj-storefront-card .button,
+.gj-store .gj-storefront-card .button:not(.fs-catalogue-wishlist-toggle):not(.fs-catalogue-preview-open),
 .gj-store .gj-storefront-card .added_to_cart,
-.gj-store ul.products li.product .button,
+.gj-store ul.products li.product .button:not(.fs-catalogue-wishlist-toggle):not(.fs-catalogue-preview-open),
 .gj-store ul.products li.product .added_to_cart {
 	width: 100%;
 	margin-top: 0.85rem;
@@ -850,6 +894,10 @@
 	margin-right: 0;
 }
 
+.gj-store.gj-product div.product > :not(.woocommerce-product-gallery):not(.summary):not(.woocommerce-tabs):not(.related):not(.upsells) {
+	grid-column: 1 / -1;
+}
+
 .gj-store.gj-product div.product .woocommerce-tabs,
 .gj-store.gj-product div.product .related.products,
 .gj-store.gj-product div.product .upsells.products {
@@ -988,7 +1036,8 @@
 
 @media (min-width: 40rem) {
 	.gj-store .gj-storefront-loop,
-	.gj-store ul.products.gj-storefront-loop {
+	.gj-store ul.products.gj-storefront-loop,
+	.gj-store .ast-container .woocommerce ul.products.gj-storefront-loop {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
@@ -1013,6 +1062,14 @@
 
 	.gj-store.gj-product div.product {
 		grid-template-columns: minmax(0, 1.05fr) minmax(16rem, 0.9fr);
+	}
+
+	.gj-store.gj-product div.product .woocommerce-product-gallery {
+		grid-column: 1;
+	}
+
+	.gj-store.gj-product div.product .summary {
+		grid-column: 2;
 	}
 
 	.gj-store .gj-storefront-hero-split .gj-storefront-hero-grid {
@@ -1068,10 +1125,19 @@
 		display: none;
 	}
 
+	.gj-store .gj-storefront-nav {
+		min-width: 0;
+	}
+
 	.gj-store .gj-storefront-menu {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: center;
 		gap: 0.25rem 1.35rem;
+	}
+
+	.gj-store .gj-storefront-menu > li > a {
+		white-space: nowrap;
 	}
 
 	.gj-store .gj-storefront-menu > li {
@@ -1101,7 +1167,8 @@
 	}
 
 	.gj-store .gj-storefront-loop,
-	.gj-store ul.products.gj-storefront-loop {
+	.gj-store ul.products.gj-storefront-loop,
+	.gj-store .ast-container .woocommerce ul.products.gj-storefront-loop {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}
 

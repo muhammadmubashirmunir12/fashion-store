@@ -153,3 +153,245 @@ function fs_catalogue_wishlist_item_is_safe( $item ) {
 
 	return true;
 }
+
+/**
+ * Splits already-parsed search terms into SKU matches and exclusions.
+ *
+ * A leading hyphen is WordPress's exclusion prefix. Terms longer than 80
+ * characters are dropped so a pasted payload cannot widen the LIKE clause.
+ *
+ * @param mixed $terms Search terms.
+ * @return array{positive:array<int,string>,negative:array<int,string>}
+ */
+function fs_catalogue_search_terms_for_sku( $terms ) {
+	$positive = array();
+	$negative = array();
+	if ( ! is_array( $terms ) ) {
+		return array(
+			'positive' => $positive,
+			'negative' => $negative,
+		);
+	}
+
+	foreach ( $terms as $term ) {
+		if ( ! is_string( $term ) && ! is_numeric( $term ) ) {
+			continue;
+		}
+		$term = trim( (string) $term );
+		if ( '' === $term || strlen( $term ) > 80 ) {
+			continue;
+		}
+		if ( '-' === $term[0] ) {
+			$excluded = trim( substr( $term, 1 ) );
+			if ( '' !== $excluded && strlen( $excluded ) <= 80 ) {
+				$negative[] = $excluded;
+			}
+			continue;
+		}
+		$positive[] = $term;
+	}
+
+	return array(
+		'positive' => array_slice( $positive, 0, 9 ),
+		'negative' => array_slice( $negative, 0, 9 ),
+	);
+}
+
+/**
+ * Adds an SKU match beside the existing title, excerpt, and content search.
+ *
+ * The clause is inserted inside WordPress's search group, before the
+ * password condition, so name matches, ordering, and pagination stay in place.
+ * An unrecognised search string is returned unchanged.
+ *
+ * @param string $search  Existing posts_search SQL.
+ * @param string $sku_sql Parenthesised-ready SKU condition without the OR.
+ * @return string
+ */
+function fs_catalogue_insert_sku_search_sql( $search, $sku_sql ) {
+	$search  = (string) $search;
+	$sku_sql = trim( (string) $sku_sql );
+	if ( '' === $search || '' === $sku_sql ) {
+		return $search;
+	}
+	if ( false !== strpos( $search, "meta_key = '_sku'" ) ) {
+		return $search;
+	}
+
+	$marker = ' AND (';
+	$start  = strpos( $search, $marker );
+	if ( false === $start ) {
+		return $search;
+	}
+
+	$open = $start + strlen( ' AND ' );
+	if ( ! isset( $search[ $open ] ) || '(' !== $search[ $open ] ) {
+		return $search;
+	}
+
+	$depth  = 0;
+	$length = strlen( $search );
+	for ( $index = $open; $index < $length; $index++ ) {
+		if ( '(' === $search[ $index ] ) {
+			++$depth;
+		} elseif ( ')' === $search[ $index ] ) {
+			--$depth;
+			if ( 0 === $depth ) {
+				return substr( $search, 0, $index ) . ' OR (' . $sku_sql . ')' . substr( $search, $index );
+			}
+		}
+	}
+
+	return $search;
+}
+
+/**
+ * Reads an absolute http(s) URL without userinfo or parent-directory segments.
+ *
+ * @param string $url URL.
+ * @return array<string,mixed>|null
+ */
+function fs_catalogue_parse_http_url( $url ) {
+	$url = trim( (string) $url );
+	if ( '' === $url || preg_match( '/[\s<>"\'\\\\]/', $url ) ) {
+		return null;
+	}
+	if ( ! preg_match( '#^https?://#i', $url ) ) {
+		return null;
+	}
+
+	$parts = parse_url( $url );
+	if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+		return null;
+	}
+	if ( isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+		return null;
+	}
+
+	$scheme = strtolower( (string) $parts['scheme'] );
+	if ( 'http' !== $scheme && 'https' !== $scheme ) {
+		return null;
+	}
+
+	$path = isset( $parts['path'] ) ? (string) $parts['path'] : '/';
+	if ( '' === $path ) {
+		$path = '/';
+	}
+	if ( false !== strpos( $path, '..' ) || false !== strpos( $path, '\\' ) ) {
+		return null;
+	}
+
+	$parts['scheme'] = $scheme;
+	$parts['host']   = strtolower( (string) $parts['host'] );
+	$parts['port']   = isset( $parts['port'] ) ? (int) $parts['port'] : ( 'https' === $scheme ? 443 : 80 );
+	$parts['path']   = $path;
+
+	return $parts;
+}
+
+/**
+ * Whether an add-to-cart URL stays on the storefront and names one product.
+ *
+ * @param string $url      Candidate URL.
+ * @param string $home_url Storefront home URL.
+ * @return bool
+ */
+function fs_catalogue_add_to_cart_url_is_safe( $url, $home_url ) {
+	$candidate = fs_catalogue_parse_http_url( $url );
+	$home      = fs_catalogue_parse_http_url( $home_url );
+	if ( null === $candidate || null === $home ) {
+		return false;
+	}
+	if ( $candidate['scheme'] !== $home['scheme'] || $candidate['host'] !== $home['host'] || (int) $candidate['port'] !== (int) $home['port'] ) {
+		return false;
+	}
+
+	$home_path = (string) $home['path'];
+	$path      = (string) $candidate['path'];
+	if ( '/' !== substr( $home_path, -1 ) ) {
+		$home_path .= '/';
+	}
+	if ( '/' !== substr( $path, -1 ) ) {
+		$path .= '/';
+	}
+	if ( 0 !== strpos( $path, $home_path ) ) {
+		return false;
+	}
+
+	$query = array();
+	if ( ! empty( $candidate['query'] ) ) {
+		parse_str( (string) $candidate['query'], $query );
+	}
+	if ( empty( $query['add-to-cart'] ) || ! is_scalar( $query['add-to-cart'] ) ) {
+		return false;
+	}
+
+	return 1 === preg_match( '/^[1-9][0-9]*$/', (string) $query['add-to-cart'] );
+}
+
+/**
+ * Whether a root-relative storefront path can add one product to the cart.
+ *
+ * Protocol-relative URLs are rejected.
+ *
+ * @param string $url Root-relative URL.
+ * @return bool
+ */
+function fs_catalogue_root_relative_add_to_cart_url_is_safe( $url ) {
+	$url = (string) $url;
+	if ( ! preg_match( '#^/(?!/)[^\s\\\\]*$#', $url ) ) {
+		return false;
+	}
+
+	$parts = parse_url( $url );
+	if ( ! is_array( $parts ) || empty( $parts['query'] ) ) {
+		return false;
+	}
+	$query = array();
+	parse_str( (string) $parts['query'], $query );
+	if ( empty( $query['add-to-cart'] ) || ! is_scalar( $query['add-to-cart'] ) ) {
+		return false;
+	}
+
+	return 1 === preg_match( '/^[1-9][0-9]*$/', (string) $query['add-to-cart'] );
+}
+
+/**
+ * Builds a storefront add-to-cart URL from the public home URL.
+ *
+ * @param string $home_url   Storefront home URL.
+ * @param int    $product_id Product ID.
+ * @return string Empty when the result would leave the storefront.
+ */
+function fs_catalogue_build_add_to_cart_url( $home_url, $product_id ) {
+	$product_id = (int) $product_id;
+	$home       = fs_catalogue_parse_http_url( $home_url );
+	if ( $product_id < 1 || null === $home ) {
+		return '';
+	}
+
+	$path = (string) $home['path'];
+	if ( '/' !== substr( $path, -1 ) ) {
+		$path .= '/';
+	}
+
+	$query = array();
+	if ( ! empty( $home['query'] ) ) {
+		parse_str( (string) $home['query'], $query );
+		if ( ! is_array( $query ) ) {
+			$query = array();
+		}
+	}
+	unset( $query['add-to-cart'], $query['added-to-cart'] );
+	$query['add-to-cart'] = (string) $product_id;
+
+	$port    = '';
+	$default = 'https' === $home['scheme'] ? 443 : 80;
+	if ( (int) $home['port'] !== $default ) {
+		$port = ':' . (int) $home['port'];
+	}
+
+	$url = $home['scheme'] . '://' . $home['host'] . $port . $path . '?' . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 );
+
+	return fs_catalogue_add_to_cart_url_is_safe( $url, $home_url ) ? $url : '';
+}

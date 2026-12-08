@@ -44,6 +44,8 @@ function gj_storefront_register() {
 	add_action( 'woocommerce_before_shop_loop_item', 'gj_storefront_card_save', 5 );
 	add_action( 'woocommerce_single_product_summary', 'gj_storefront_single_save', 35 );
 	add_action( 'woocommerce_single_product_summary', 'gj_storefront_render_guides', 36 );
+	add_filter( 'term_description', 'gj_storefront_public_term_description' );
+	add_filter( 'woocommerce_taxonomy_archive_description_raw', 'gj_storefront_archive_description' );
 }
 
 /**
@@ -81,8 +83,8 @@ function gj_storefront_enqueue_assets() {
  * Replace Astra header and footer markup. Other callbacks on those hooks stay registered.
  */
 function gj_storefront_prepare_chrome() {
-	remove_action( 'astra_header', 'astra_header_markup' );
-	remove_action( 'astra_footer', 'astra_footer_markup' );
+	remove_all_actions( 'astra_header' );
+	remove_all_actions( 'astra_footer' );
 	add_action( 'astra_header', 'gj_storefront_render_header' );
 	add_action( 'astra_footer', 'gj_storefront_render_footer' );
 }

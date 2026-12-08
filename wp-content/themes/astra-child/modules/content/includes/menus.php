@@ -15,9 +15,13 @@ defined( 'ABSPATH' ) || exit;
  * Create or update the module menus.
  */
 function gj_content_ensure_menus() {
-	if ( ! function_exists( 'wp_create_nav_menu' ) || ! function_exists( 'get_theme_mod' ) ) {
+	static $ran = false;
+
+	if ( $ran || ! function_exists( 'wp_create_nav_menu' ) || ! function_exists( 'get_theme_mod' ) ) {
 		return;
 	}
+
+	$ran = true;
 
 	gj_content_ensure_menu(
 		'primary',
@@ -86,6 +90,11 @@ function gj_content_sync_items( $menu_id, $items ) {
 		return;
 	}
 
+	$wanted = array();
+	foreach ( $items as $item ) {
+		$wanted[ gj_content_item_key( $item['type'], $item['object'], $item['object_id'], $item['url'] ) ] = true;
+	}
+
 	$existing = wp_get_nav_menu_items( $menu_id );
 	$seen     = array();
 	if ( is_array( $existing ) ) {
@@ -93,13 +102,18 @@ function gj_content_sync_items( $menu_id, $items ) {
 			if ( ! is_object( $item ) ) {
 				continue;
 			}
-			$seen[] = (string) $item->type . ':' . (string) $item->object . ':' . (string) $item->object_id . ':' . (string) $item->url;
+			$key = gj_content_item_key( $item->type, $item->object, $item->object_id, $item->url );
+			if ( isset( $seen[ $key ] ) && isset( $wanted[ $key ] ) && function_exists( 'wp_delete_post' ) ) {
+				wp_delete_post( (int) $item->ID, true );
+				continue;
+			}
+			$seen[ $key ] = true;
 		}
 	}
 
 	foreach ( $items as $item ) {
-		$key = (string) $item['type'] . ':' . (string) $item['object'] . ':' . (string) $item['object_id'] . ':' . (string) $item['url'];
-		if ( in_array( $key, $seen, true ) ) {
+		$key = gj_content_item_key( $item['type'], $item['object'], $item['object_id'], $item['url'] );
+		if ( isset( $seen[ $key ] ) ) {
 			continue;
 		}
 
@@ -114,9 +128,58 @@ function gj_content_sync_items( $menu_id, $items ) {
 
 		$result = wp_update_nav_menu_item( $menu_id, 0, $args );
 		if ( ! is_wp_error( $result ) ) {
-			$seen[] = $key;
+			$seen[ $key ] = true;
 		}
 	}
+}
+
+/**
+ * Stable identity for a menu row.
+ *
+ * Custom links store their own post id as the object id, and page links store
+ * a full URL while the definition keeps that URL empty. Comparing either of
+ * those values created a new copy on every request.
+ *
+ * @param string     $type      Menu item type.
+ * @param string     $object    Menu item object.
+ * @param string|int $object_id Object id.
+ * @param string     $url       Link URL.
+ * @return string
+ */
+function gj_content_item_key( $type, $object, $object_id, $url ) {
+	$type = sanitize_key( (string) $type );
+	if ( 'post_type' === $type || 'taxonomy' === $type ) {
+		return $type . ':' . sanitize_key( (string) $object ) . ':' . (int) $object_id;
+	}
+
+	return 'custom:' . gj_content_url_key( $url );
+}
+
+/**
+ * Host and path used to recognise the same custom link.
+ *
+ * @param string $url Link URL.
+ * @return string
+ */
+function gj_content_url_key( $url ) {
+	$url = trim( (string) $url );
+	if ( '' === $url ) {
+		return '';
+	}
+
+	$parts = wp_parse_url( $url );
+	if ( ! is_array( $parts ) ) {
+		return strtolower( untrailingslashit( $url ) );
+	}
+
+	$host = isset( $parts['host'] ) ? strtolower( (string) $parts['host'] ) : '';
+	$path = isset( $parts['path'] ) ? untrailingslashit( (string) $parts['path'] ) : '';
+	if ( '' === $path ) {
+		$path = '/';
+	}
+	$query = isset( $parts['query'] ) && '' !== (string) $parts['query'] ? '?' . (string) $parts['query'] : '';
+
+	return $host . $path . $query;
 }
 
 /**

@@ -33,6 +33,58 @@
 		return typeof value === 'string' && /^https?:\/\//i.test(value);
 	}
 
+	function isAddToCartUrl(value) {
+		if (typeof value !== 'string' || value === '' || /[\s\\]/.test(value)) {
+			return false;
+		}
+		if (value.slice(0, 2) === '//' || /^[a-z][a-z0-9+.-]*:/i.test(value) && !/^https?:/i.test(value)) {
+			return false;
+		}
+		var parsed;
+		try {
+			parsed = new URL(value, window.location.href);
+		} catch (error) {
+			return false;
+		}
+		if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+			return false;
+		}
+		if (parsed.origin !== window.location.origin || parsed.username || parsed.password) {
+			return false;
+		}
+		var id = parsed.searchParams.get('add-to-cart');
+		return !!id && /^[1-9][0-9]*$/.test(id);
+	}
+
+	function galleryHasRealImage(gallery) {
+		return !!(gallery && gallery.querySelector('img[data-large_image], video[data-large_image]'));
+	}
+
+	function syncGalleryControl(gallery) {
+		if (!gallery || !gallery.classList) {
+			return;
+		}
+		var real = galleryHasRealImage(gallery);
+		var triggers = gallery.querySelectorAll('.woocommerce-product-gallery__trigger');
+		if (real) {
+			gallery.classList.remove('fs-catalogue-gallery-placeholder');
+			Array.prototype.forEach.call(triggers, function (trigger) {
+				trigger.hidden = false;
+				trigger.removeAttribute('aria-hidden');
+			});
+			return;
+		}
+		gallery.classList.add('fs-catalogue-gallery-placeholder');
+		Array.prototype.forEach.call(triggers, function (trigger) {
+			trigger.hidden = true;
+			trigger.setAttribute('aria-hidden', 'true');
+		});
+	}
+
+	function syncGalleries(scope) {
+		Array.prototype.forEach.call((scope || document).querySelectorAll('.woocommerce-product-gallery'), syncGalleryControl);
+	}
+
 	function isSafeItem(item) {
 		if (!item || typeof item !== 'object') {
 			return false;
@@ -268,14 +320,14 @@
 			dialog.appendChild(field('p', '', data.excerpt));
 		}
 
-		if (isHttpUrl(data.addToCartUrl)) {
+		if (data.type === 'variable') {
+			dialog.appendChild(field('p', '', text.choose || 'Choose size and colour on the product page.'));
+		} else if (isAddToCartUrl(data.addToCartUrl)) {
 			var cart = document.createElement('a');
 			cart.className = 'button';
 			cart.href = data.addToCartUrl;
 			cart.textContent = text.addToCart || 'Add to cart';
 			dialog.appendChild(cart);
-		} else if (data.type === 'variable') {
-			dialog.appendChild(field('p', '', text.choose || 'Choose size and colour on the product page.'));
 		}
 
 		if (isHttpUrl(data.permalink)) {
@@ -286,6 +338,17 @@
 		}
 		dialog.appendChild(closeButton(dialog));
 	}
+
+	document.addEventListener('click', function (event) {
+		var trigger = event.target.closest ? event.target.closest('.woocommerce-product-gallery__trigger') : null;
+		if (trigger) {
+			var gallery = trigger.closest('.woocommerce-product-gallery');
+			if (gallery && !galleryHasRealImage(gallery)) {
+				event.preventDefault();
+				event.stopPropagation();
+			}
+		}
+	}, true);
 
 	document.addEventListener('click', function (event) {
 		var swatch = event.target.closest ? event.target.closest('.fs-catalogue-swatch') : null;
@@ -339,11 +402,17 @@
 		syncAll(document);
 		paintWishlistButtons();
 		renderWishlist();
+		syncGalleries(document);
 	});
 
 	if (window.jQuery) {
-		window.jQuery(document.body).on('woocommerce_update_variation_values reset_data found_variation', function () {
+		window.jQuery(document.body).on('woocommerce_update_variation_values reset_data found_variation woocommerce_gallery_reset_slide_position', function () {
 			syncAll(document);
+			syncGalleries(document);
+		});
+		window.jQuery(document.body).on('wc-product-gallery-after-init', function (event, gallery) {
+			var node = gallery && gallery.jquery ? gallery.get(0) : gallery;
+			syncGalleryControl(node || event.target);
 		});
 	}
 }());

@@ -4,7 +4,9 @@
 	gap: 1rem 1.25rem;
 	margin: 0 0 1.5rem;
 	padding: 1rem;
-	border: 1px solid rgba(0, 0, 0, 0.12);
+	border: 1px solid var(--gj-color-line);
+	background: var(--gj-color-surface);
+	color: var(--gj-color-text);
 }
 
 .fs-catalogue-filters .widget {
@@ -25,4 +27,64 @@
 .fs-catalogue-filters ul {
 	margin: 0;
 	padding-left: 1.1rem;
+}
+
+.gj-store .fs-catalogue-filters a {
+	color: var(--gj-color-text);
+}
+
+.gj-store .fs-catalogue-filters a:hover,
+.gj-store .fs-catalogue-filters a:focus-visible {
+	color: var(--gj-color-primary);
+}
+
+.gj-store .fs-catalogue-filters a:focus-visible,
+.gj-store .fs-catalogue-filters button:focus-visible,
+.gj-store .fs-catalogue-filters input:focus-visible,
+.gj-store .fs-catalogue-filters .ui-slider-handle:focus-visible {
+	outline: 2px solid var(--gj-color-accent);
+	outline-offset: 2px;
+}
+
+.gj-store.woocommerce .fs-catalogue-filters button,
+.gj-store.woocommerce .fs-catalogue-filters input.button,
+.gj-store.woocommerce .fs-catalogue-filters input[type="submit"] {
+	box-sizing: border-box;
+	max-width: 100%;
+	min-height: 2.75rem;
+	border: 1px solid var(--gj-color-primary);
+	border-radius: 0;
+	background: var(--gj-color-primary);
+	box-shadow: none;
+	color: var(--gj-color-background);
+	font-family: inherit;
+	white-space: normal;
+}
+
+.gj-store.woocommerce .fs-catalogue-filters button:hover,
+.gj-store.woocommerce .fs-catalogue-filters input.button:hover,
+.gj-store.woocommerce .fs-catalogue-filters input[type="submit"]:hover,
+.gj-store.woocommerce .fs-catalogue-filters button:focus-visible,
+.gj-store.woocommerce .fs-catalogue-filters input.button:focus-visible,
+.gj-store.woocommerce .fs-catalogue-filters input[type="submit"]:focus-visible {
+	border-color: var(--gj-color-accent);
+	background: var(--gj-color-accent);
+	color: var(--gj-color-accent-contrast);
+}
+
+.gj-store.woocommerce .fs-catalogue-filters .widget_price_filter .ui-slider .ui-slider-range,
+.gj-store.woocommerce .fs-catalogue-filters .widget_price_filter .ui-slider .ui-slider-handle {
+	background: var(--gj-color-accent);
+	border-color: var(--gj-color-primary);
+}
+
+.gj-store.woocommerce .fs-catalogue-filters .widget_price_filter .price_slider_wrapper .ui-widget-content {
+	background: var(--gj-color-line);
+	border-color: var(--gj-color-line);
+}
+
+@media (max-width: 400px) {
+	.fs-catalogue-filters {
+		padding: 0.75rem;
+	}
 }

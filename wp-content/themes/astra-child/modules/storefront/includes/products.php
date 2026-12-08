@@ -365,6 +365,223 @@ function gj_storefront_get_products( $query_args ) {
 }
 
 /**
+ * Published catalogue products. Variations stay inside their parent.
+ *
+ * Null means WooCommerce is not active. The list is read once per request.
+ *
+ * @return array<int, object>|null
+ */
+function gj_storefront_visible_products() {
+	static $products = false;
+
+	if ( false !== $products ) {
+		return $products;
+	}
+
+	$products = gj_storefront_get_products(
+		array(
+			'status'     => 'publish',
+			'visibility' => 'visible',
+			'limit'      => -1,
+			'orderby'    => 'date',
+			'order'      => 'DESC',
+			'return'     => 'objects',
+		)
+	);
+
+	if ( ! is_array( $products ) ) {
+		return $products;
+	}
+
+	$listed = array();
+	foreach ( $products as $product ) {
+		if ( gj_storefront_product_is_listed( $product ) ) {
+			$listed[] = $product;
+		}
+	}
+
+	$products = $listed;
+	return $products;
+}
+
+/**
+ * A parent product that can appear on a homepage rail.
+ *
+ * @param mixed $product Product object.
+ * @return bool
+ */
+function gj_storefront_product_is_listed( $product ) {
+	if ( ! is_object( $product ) || ! method_exists( $product, 'get_id' ) || ! method_exists( $product, 'get_status' ) ) {
+		return false;
+	}
+
+	if ( 'publish' !== $product->get_status() || (int) $product->get_id() < 1 ) {
+		return false;
+	}
+
+	if ( method_exists( $product, 'get_parent_id' ) && (int) $product->get_parent_id() > 0 ) {
+		return false;
+	}
+
+	if ( method_exists( $product, 'is_visible' ) && ! $product->is_visible() ) {
+		return false;
+	}
+
+	return true;
+}
+
+/**
+ * Products with a recorded sale count, highest first.
+ *
+ * @param int $limit Maximum products.
+ * @return array<int, object>|null
+ */
+function gj_storefront_bestseller_products( $limit ) {
+	$products = gj_storefront_visible_products();
+	if ( ! is_array( $products ) ) {
+		return $products;
+	}
+
+	$sold = array();
+	foreach ( $products as $product ) {
+		if ( ! method_exists( $product, 'get_total_sales' ) ) {
+			continue;
+		}
+		if ( (float) $product->get_total_sales() > 0 ) {
+			$sold[] = $product;
+		}
+	}
+
+	usort( $sold, 'gj_storefront_compare_sales' );
+
+	return array_slice( $sold, 0, max( 1, (int) $limit ) );
+}
+
+/**
+ * Products whose current price is below the regular price.
+ *
+ * A sale flag alone is not enough. Variable products qualify only when a
+ * published variation is actually reduced.
+ *
+ * @param int $limit Maximum products.
+ * @return array<int, object>|null
+ */
+function gj_storefront_sale_products( $limit ) {
+	$products = gj_storefront_visible_products();
+	if ( ! is_array( $products ) ) {
+		return $products;
+	}
+
+	$reduced = array();
+	foreach ( $products as $product ) {
+		if ( gj_storefront_product_is_discounted( $product ) ) {
+			$reduced[] = $product;
+		}
+	}
+
+	usort( $reduced, 'gj_storefront_compare_newest' );
+
+	return array_slice( $reduced, 0, max( 1, (int) $limit ) );
+}
+
+/**
+ * Whether the product, or one of its variations, is genuinely reduced.
+ *
+ * @param mixed $product Product object.
+ * @return bool
+ */
+function gj_storefront_product_is_discounted( $product ) {
+	if ( ! is_object( $product ) || ! method_exists( $product, 'is_type' ) ) {
+		return false;
+	}
+
+	if ( $product->is_type( 'variable' ) || $product->is_type( 'grouped' ) ) {
+		if ( ! method_exists( $product, 'get_children' ) ) {
+			return false;
+		}
+		foreach ( $product->get_children() as $child_id ) {
+			if ( ! function_exists( 'wc_get_product' ) ) {
+				return false;
+			}
+			$child = wc_get_product( $child_id );
+			if ( $product->is_type( 'grouped' ) && gj_storefront_product_is_discounted( $child ) ) {
+				return true;
+			}
+			if ( $product->is_type( 'variable' ) && gj_storefront_variation_is_discounted( $child ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	return gj_storefront_variation_is_discounted( $product );
+}
+
+/**
+ * Whether this product's own sale price is below its regular price.
+ *
+ * @param mixed $product Product or variation.
+ * @return bool
+ */
+function gj_storefront_variation_is_discounted( $product ) {
+	if ( ! is_object( $product ) || ! method_exists( $product, 'get_status' ) || 'publish' !== $product->get_status() ) {
+		return false;
+	}
+
+	if ( method_exists( $product, 'is_on_sale' ) && ! $product->is_on_sale() ) {
+		return false;
+	}
+
+	if ( ! method_exists( $product, 'get_regular_price' ) || ! method_exists( $product, 'get_sale_price' ) ) {
+		return false;
+	}
+
+	$regular = $product->get_regular_price();
+	$sale    = $product->get_sale_price();
+	if ( ! is_numeric( $regular ) || ! is_numeric( $sale ) ) {
+		return false;
+	}
+
+	return (float) $sale < (float) $regular;
+}
+
+/**
+ * Higher recorded sales first. Equal counts keep the newer product id first.
+ *
+ * @param object $first  Product.
+ * @param object $second Product.
+ * @return int
+ */
+function gj_storefront_compare_sales( $first, $second ) {
+	$by_sales = (int) $second->get_total_sales() <=> (int) $first->get_total_sales();
+	if ( 0 !== $by_sales ) {
+		return $by_sales;
+	}
+
+	return (int) $second->get_id() <=> (int) $first->get_id();
+}
+
+/**
+ * Newest catalogue date first.
+ *
+ * @param object $first  Product.
+ * @param object $second Product.
+ * @return int
+ */
+function gj_storefront_compare_newest( $first, $second ) {
+	$first_date  = method_exists( $first, 'get_date_created' ) ? $first->get_date_created() : null;
+	$second_date = method_exists( $second, 'get_date_created' ) ? $second->get_date_created() : null;
+	$first_time  = is_object( $first_date ) && method_exists( $first_date, 'getTimestamp' ) ? (int) $first_date->getTimestamp() : 0;
+	$second_time = is_object( $second_date ) && method_exists( $second_date, 'getTimestamp' ) ? (int) $second_date->getTimestamp() : 0;
+
+	if ( $first_time !== $second_time ) {
+		return $second_time <=> $first_time;
+	}
+
+	return (int) $second->get_id() <=> (int) $first->get_id();
+}
+
+/**
  * Native WooCommerce product loop.
  *
  * @param array<string, mixed> $query_args Product query.

@@ -85,8 +85,36 @@ fs_catalogue_check(
 );
 fs_catalogue_check( ! fs_catalogue_wishlist_item_is_safe( array( 'id' => 0, 'url' => 'https://shop.example/' ) ), 'A zero product id was accepted.' );
 
+$sku_terms = fs_catalogue_search_terms_for_sku( array( 'DEMO-JW-RING-001', '-secret', str_repeat( 'a', 81 ), 14 ) );
+fs_catalogue_check( array( 'DEMO-JW-RING-001', '14' ) === $sku_terms['positive'], 'SKU search dropped a usable term.' );
+fs_catalogue_check( array( 'secret' ) === $sku_terms['negative'], 'SKU search missed an exclusion.' );
+fs_catalogue_check( array() === fs_catalogue_search_terms_for_sku( 'DEMO-JW-RING-001' )['positive'], 'A raw string was treated as search terms.' );
+
+$name_search = " AND (((wp_posts.post_title LIKE '%Earrings%') OR (wp_posts.post_excerpt LIKE '%Earrings%') OR (wp_posts.post_content LIKE '%Earrings%'))) AND (wp_posts.post_password = '') ";
+$with_sku    = fs_catalogue_insert_sku_search_sql( $name_search, "wp_posts.ID IN (SELECT 1) OR wp_posts.ID IN (SELECT 2)" );
+fs_catalogue_check( false !== strpos( $with_sku, "post_title LIKE '%Earrings%'" ), 'SKU search removed the name match.' );
+fs_catalogue_check( false !== strpos( $with_sku, 'post_password' ), 'SKU search removed the password condition.' );
+fs_catalogue_check( false !== strpos( $with_sku, 'OR (wp_posts.ID IN (SELECT 1) OR wp_posts.ID IN (SELECT 2))' ), 'SKU search was not added beside the name match.' );
+fs_catalogue_check( $name_search === fs_catalogue_insert_sku_search_sql( $name_search, '' ), 'An empty SKU clause changed the name search.' );
+$already = fs_catalogue_insert_sku_search_sql( " AND ((meta_key = '_sku')) ", 'wp_posts.ID IN (SELECT 1)' );
+fs_catalogue_check( false === strpos( $already, 'SELECT 1' ), 'SKU search was inserted twice.' );
+
+$home = 'http://127.0.0.1:8082/';
+$cart = fs_catalogue_build_add_to_cart_url( $home, 65 );
+fs_catalogue_check( 'http://127.0.0.1:8082/?add-to-cart=65' === $cart, 'Add to cart URL was not the storefront home. Got ' . $cart );
+fs_catalogue_check( fs_catalogue_add_to_cart_url_is_safe( $cart, $home ), 'The storefront add-to-cart URL failed validation.' );
+fs_catalogue_check( '' === fs_catalogue_build_add_to_cart_url( 'javascript:alert(1)', 65 ), 'A script home URL produced an add-to-cart link.' );
+fs_catalogue_check( '' === fs_catalogue_build_add_to_cart_url( $home, 0 ), 'Product 0 received an add-to-cart URL.' );
+fs_catalogue_check( ! fs_catalogue_add_to_cart_url_is_safe( 'https://evil.example/?add-to-cart=65', $home ), 'An off-site add-to-cart URL was accepted.' );
+fs_catalogue_check( ! fs_catalogue_add_to_cart_url_is_safe( 'http://127.0.0.1:8082/?add-to-cart=65%27', $home ), 'A non-numeric add-to-cart id was accepted.' );
+fs_catalogue_check( fs_catalogue_root_relative_add_to_cart_url_is_safe( '/?add-to-cart=65' ), 'A root-relative add-to-cart URL was rejected.' );
+fs_catalogue_check( ! fs_catalogue_root_relative_add_to_cart_url_is_safe( '//evil.example/?add-to-cart=65' ), 'A protocol-relative add-to-cart URL was accepted.' );
+fs_catalogue_check( ! fs_catalogue_root_relative_add_to_cart_url_is_safe( '/shop/?add-to-cart=javascript:1' ), 'A script add-to-cart id was accepted.' );
+$subdir = fs_catalogue_build_add_to_cart_url( 'https://shop.example/store/', 12 );
+fs_catalogue_check( 'https://shop.example/store/?add-to-cart=12' === $subdir, 'A subdirectory storefront lost its path. Got ' . $subdir );
+
 $plugin_file = file_get_contents( $root . '/fashion-store-catalogue.php' );
-foreach ( array( 'class-fs-catalogue-sorting.php', 'class-fs-catalogue-swatches.php', 'class-fs-catalogue-facts.php', 'class-fs-catalogue-wishlist.php', 'class-fs-catalogue-recent.php', 'class-fs-catalogue-preview.php', 'class-fs-catalogue-badges.php', 'class-fs-catalogue-merchandising.php' ) as $file ) {
+foreach ( array( 'class-fs-catalogue-sorting.php', 'class-fs-catalogue-swatches.php', 'class-fs-catalogue-facts.php', 'class-fs-catalogue-wishlist.php', 'class-fs-catalogue-recent.php', 'class-fs-catalogue-preview.php', 'class-fs-catalogue-badges.php', 'class-fs-catalogue-merchandising.php', 'class-fs-catalogue-search.php' ) as $file ) {
 	fs_catalogue_check( false !== strpos( $plugin_file, $file ), 'Plugin bootstrap does not load ' . $file . '.' );
 }
 

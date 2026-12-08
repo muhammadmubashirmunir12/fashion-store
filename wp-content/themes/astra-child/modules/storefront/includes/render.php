@@ -450,11 +450,6 @@ function gj_storefront_render_footer() {
 		)
 	);
 	echo '</p></div>';
-
-	if ( function_exists( 'astra_footer_content' ) ) {
-		astra_footer_content();
-	}
-
 	echo '</footer>';
 }
 

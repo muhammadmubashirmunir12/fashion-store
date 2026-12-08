@@ -217,6 +217,71 @@ function gj_storefront_render_child_index() {
 }
 
 /**
+ * Catalogue setup notes are instructions to the merchant, not customer copy.
+ *
+ * @param string $description Term description, possibly with markup.
+ * @return string
+ */
+function gj_storefront_public_term_description( $description ) {
+	if ( function_exists( 'is_admin' ) && is_admin() ) {
+		return $description;
+	}
+
+	if ( gj_storefront_is_catalogue_note( trim( wp_strip_all_tags( (string) $description ) ) ) ) {
+		return '';
+	}
+
+	return $description;
+}
+
+/**
+ * Hide the same catalogue instruction on a category archive.
+ *
+ * WooCommerce prints the term field directly, so the term_description filter
+ * does not cover that page.
+ *
+ * @param string $description Raw term description.
+ * @return string
+ */
+function gj_storefront_archive_description( $description ) {
+	if ( gj_storefront_is_catalogue_note( trim( wp_strip_all_tags( (string) $description ) ) ) ) {
+		return '';
+	}
+
+	return $description;
+}
+
+/**
+ * Plain public description. Internal catalogue notes stay blank.
+ *
+ * @param string $description Term description.
+ * @return string
+ */
+function gj_storefront_public_description( $description ) {
+	$plain = trim( wp_strip_all_tags( (string) $description ) );
+	if ( gj_storefront_is_catalogue_note( $plain ) ) {
+		return '';
+	}
+
+	return $plain;
+}
+
+/**
+ * Whether a sentence was seeded as a catalogue instruction.
+ *
+ * @param string $text Plain text.
+ * @return bool
+ */
+function gj_storefront_is_catalogue_note( $text ) {
+	$notes = array(
+		'Clothing catalogue. Put each garment in the child category that matches it.',
+		'Jewellery catalogue. Put each piece in the child category that matches it.',
+	);
+
+	return in_array( $text, $notes, true );
+}
+
+/**
  * One category panel.
  *
  * @param string[] $slugs Candidate slugs.
@@ -233,7 +298,7 @@ function gj_storefront_category_panel( $slugs, $title ) {
 		if ( ! is_wp_error( $link ) ) {
 			$url = $link;
 		}
-		$text     = trim( wp_strip_all_tags( term_description( $term ) ) );
+		$text     = gj_storefront_public_description( term_description( $term ) );
 		$image_id = absint( get_term_meta( $term->term_id, 'thumbnail_id', true ) );
 		if ( '' !== $term->name ) {
 			$title = $term->name;
@@ -339,7 +404,7 @@ function gj_storefront_render_seasonal() {
 	foreach ( $terms as $term ) {
 		$link = get_term_link( $term );
 		$url  = is_wp_error( $link ) ? '' : $link;
-		$text = trim( wp_strip_all_tags( term_description( $term ) ) );
+		$text = gj_storefront_public_description( term_description( $term ) );
 		$image_id = absint( get_term_meta( $term->term_id, 'thumbnail_id', true ) );
 		gj_storefront_term_panel( $term->name, $url, $text, $image_id, false );
 	}
@@ -382,7 +447,19 @@ function gj_storefront_render_arrivals() {
  * @param array<string, mixed> $query_args Product query.
  */
 function gj_storefront_render_product_rail( $id, $kicker, $title, $lede, $query_args ) {
-	$products = gj_storefront_get_products( $query_args );
+	gj_storefront_render_product_section( $id, $kicker, $title, $lede, gj_storefront_get_products( $query_args ) );
+}
+
+/**
+ * A labelled product rail that is omitted when the list is empty.
+ *
+ * @param string             $id       Section id.
+ * @param string             $kicker   Small label.
+ * @param string             $title    Heading.
+ * @param string             $lede     Supporting sentence.
+ * @param array<int, object>|null $products Products. Null hides the section.
+ */
+function gj_storefront_render_product_section( $id, $kicker, $title, $lede, $products ) {
 	if ( null === $products || array() === $products ) {
 		return;
 	}
@@ -423,46 +500,25 @@ function gj_storefront_render_featured() {
  * Products with recorded sales. An empty result is not filled with other products.
  */
 function gj_storefront_render_bestsellers() {
-	gj_storefront_render_product_rail(
+	gj_storefront_render_product_section(
 		'gj-bestsellers',
 		__( 'Most ordered', 'garments-jewellery' ),
 		__( 'Best sellers', 'garments-jewellery' ),
 		'',
-		array(
-			'status'     => 'publish',
-			'visibility' => 'visible',
-			'limit'      => 4,
-			'orderby'    => 'popularity',
-			'order'      => 'DESC',
-			'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-				array(
-					'key'     => 'total_sales',
-					'value'   => 0,
-					'compare' => '>',
-					'type'    => 'NUMERIC',
-				),
-			),
-		)
+		gj_storefront_bestseller_products( 4 )
 	);
 }
 
 /**
- * Products WooCommerce marks as on sale.
+ * Products whose sale price is below the regular price.
  */
 function gj_storefront_render_sale() {
-	gj_storefront_render_product_rail(
+	gj_storefront_render_product_section(
 		'gj-sale',
 		__( 'Reduced prices', 'garments-jewellery' ),
 		__( 'Sale', 'garments-jewellery' ),
 		__( 'Products with a sale price in the catalogue.', 'garments-jewellery' ),
-		array(
-			'status'     => 'publish',
-			'visibility' => 'visible',
-			'on_sale'    => true,
-			'limit'      => 4,
-			'orderby'    => 'date',
-			'order'      => 'DESC',
-		)
+		gj_storefront_sale_products( 4 )
 	);
 }
 

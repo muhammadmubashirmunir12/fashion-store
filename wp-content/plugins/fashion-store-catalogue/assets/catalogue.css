@@ -32,15 +32,59 @@
 	outline-offset: 2px;
 }
 
-.fs-catalogue-swatch:focus-visible,
-.fs-catalogue-wishlist-toggle:focus-visible,
-.fs-catalogue-preview-open:focus-visible,
-.fs-catalogue-preview button:focus-visible,
-.fs-catalogue-preview a:focus-visible,
-.fs-catalogue-guide-link a:focus-visible,
-.fs-catalogue-wishlist a:focus-visible {
-	outline: 2px solid currentColor;
+.gj-store .fs-catalogue-swatch:focus-visible,
+.gj-store .fs-catalogue-wishlist-toggle:focus-visible,
+.gj-store .fs-catalogue-preview-open:focus-visible,
+.gj-store .fs-catalogue-preview button:focus-visible,
+.gj-store .fs-catalogue-preview a:focus-visible,
+.gj-store .fs-catalogue-guide-link a:focus-visible,
+.gj-store .fs-catalogue-wishlist a:focus-visible,
+.gj-store .fs-catalogue-wishlist-items button:focus-visible {
+	outline: 2px solid var(--gj-color-accent);
 	outline-offset: 2px;
+}
+
+.gj-store.woocommerce button.button.fs-catalogue-wishlist-toggle,
+.gj-store.woocommerce button.button.fs-catalogue-preview-open,
+.gj-store .fs-catalogue-preview a.button,
+.gj-store .fs-catalogue-preview button.button,
+.gj-store .fs-catalogue-wishlist-items button {
+	box-sizing: border-box;
+	max-width: 100%;
+	border: 1px solid var(--gj-color-primary);
+	border-radius: 0;
+	background: var(--gj-color-primary);
+	box-shadow: none;
+	color: var(--gj-color-background);
+	font-family: inherit;
+	text-decoration: none;
+	white-space: normal;
+}
+
+.gj-store.woocommerce button.button.fs-catalogue-wishlist-toggle:hover,
+.gj-store.woocommerce button.button.fs-catalogue-preview-open:hover,
+.gj-store .fs-catalogue-preview a.button:hover,
+.gj-store .fs-catalogue-preview button.button:hover,
+.gj-store .fs-catalogue-wishlist-items button:hover,
+.gj-store.woocommerce button.button.fs-catalogue-wishlist-toggle:focus-visible,
+.gj-store.woocommerce button.button.fs-catalogue-preview-open:focus-visible,
+.gj-store .fs-catalogue-preview a.button:focus-visible,
+.gj-store .fs-catalogue-preview button.button:focus-visible,
+.gj-store .fs-catalogue-wishlist-items button:focus-visible {
+	border-color: var(--gj-color-accent);
+	background: var(--gj-color-accent);
+	color: var(--gj-color-accent-contrast);
+}
+
+.gj-store.woocommerce button.button.fs-catalogue-wishlist-toggle[aria-pressed="true"] {
+	border-color: var(--gj-color-primary);
+	background: var(--gj-color-surface);
+	color: var(--gj-color-primary);
+}
+
+.gj-store .woocommerce-product-gallery--without-images .woocommerce-product-gallery__trigger,
+.gj-store .woocommerce-product-gallery.fs-catalogue-gallery-placeholder .woocommerce-product-gallery__trigger {
+	display: none;
 }
 
 .fs-catalogue-swatch:disabled {

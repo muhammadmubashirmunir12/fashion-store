@@ -5,6 +5,11 @@
 (function () {
 	'use strict';
 
+	if (window.gjStorefrontNavigation) {
+		return;
+	}
+	window.gjStorefrontNavigation = true;
+
 	var toggle = document.querySelector('[data-gj-nav-toggle]');
 	var closeButton = document.querySelector('[data-gj-nav-close]');
 	var nav = document.getElementById('gj-navigation');
