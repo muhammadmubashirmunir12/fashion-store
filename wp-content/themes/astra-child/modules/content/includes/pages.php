@@ -30,7 +30,7 @@ function gj_content_definitions() {
 		'faqs'            => array(
 			'title'   => __( 'FAQs', 'garments-jewellery' ),
 			'builder' => 'gj_content_html_faqs',
-			'status'  => 'gj_content_status_publish',
+			'status'  => 'gj_content_status_faqs',
 		),
 		'shipping'        => array(
 			'title'   => __( 'Shipping and Delivery', 'garments-jewellery' ),
@@ -138,6 +138,25 @@ function gj_content_has_contact() {
  */
 function gj_content_status_publish() {
 	return 'publish';
+}
+
+/**
+ * FAQ page stays a draft until the owner supplies questions and answers.
+ *
+ * @return string
+ */
+function gj_content_status_faqs() {
+	return array() === gj_content_faq_items() ? 'draft' : 'publish';
+}
+
+/**
+ * FAQ rows from features.faqs. An empty list stays empty.
+ *
+ * @return array<int, array{0:string,1:string}>
+ */
+function gj_content_faq_items() {
+	$faqs = function_exists( 'gj_config' ) ? gj_config( 'features.faqs', array() ) : array();
+	return gj_content_normalize_faqs( $faqs );
 }
 
 /**
@@ -253,12 +272,10 @@ function gj_content_html_contact() {
 	);
 
 	$html = '';
-	$any  = false;
 	foreach ( $rows as $label => $value ) {
 		if ( '' === $value ) {
 			continue;
 		}
-		$any   = true;
 		$html .= '<p><strong>' . esc_html( $label ) . '</strong><br />';
 		if ( __( 'Email', 'garments-jewellery' ) === $label ) {
 			$html .= '<a href="' . esc_url( 'mailto:' . $value ) . '">' . esc_html( $value ) . '</a>';
@@ -274,12 +291,7 @@ function gj_content_html_contact() {
 	$public = gj_content_public();
 	$url    = isset( $public['whatsappUrl'] ) ? trim( (string) $public['whatsappUrl'] ) : '';
 	if ( '' !== $url ) {
-		$any   = true;
 		$html .= '<p><a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'WhatsApp support', 'garments-jewellery' ) . '</a></p>';
-	}
-
-	if ( ! $any ) {
-		$html .= gj_content_p( __( 'This shop has not published an email address, phone number, street address, opening hours, or WhatsApp number.', 'garments-jewellery' ) );
 	}
 
 	return $html;
@@ -308,44 +320,8 @@ function gj_content_address() {
  * @return string
  */
 function gj_content_html_faqs() {
-	$cod      = gj_content_fact( 'store', 'codDescription' );
-	$shipping = gj_content_fact( 'store', 'shippingNote' );
-	$payment  = '' !== $cod ? $cod : __( 'This shop records cash on delivery as its payment method. Card payment is not offered on this website.', 'garments-jewellery' );
-	$delivery = '' !== $shipping ? $shipping : __( 'A delivery charge and a delivery time have not been published. Checkout shows a shipping method only after the shop configures one.', 'garments-jewellery' );
-
-	$items = array(
-		array(
-			__( 'How do I pay?', 'garments-jewellery' ),
-			$payment . ' ' . __( 'Prices are listed in PKR.', 'garments-jewellery' ),
-		),
-		array(
-			__( 'How is an order delivered?', 'garments-jewellery' ),
-			$delivery,
-		),
-		array(
-			__( 'How do I contact the shop?', 'garments-jewellery' ),
-			gj_content_has_contact()
-				? __( 'Use the details on the Contact page.', 'garments-jewellery' )
-				: __( 'Contact details have not been published yet.', 'garments-jewellery' ),
-		),
-		array(
-			__( 'Can I return an item?', 'garments-jewellery' ),
-			__( 'The shop has not published a return window or a fee. Contact the shop before sending an item back, once contact details are available.', 'garments-jewellery' ),
-		),
-		array(
-			__( 'How do I choose a size?', 'garments-jewellery' ),
-			__( 'The size guide explains how to measure. It is not a size chart for a specific garment. Use the measurements on a product when the shop has added them.', 'garments-jewellery' ),
-		),
-		array(
-			__( 'Is there a WhatsApp link?', 'garments-jewellery' ),
-			gj_content_has_whatsapp()
-				? __( 'A WhatsApp support link is shown in the place selected for this shop.', 'garments-jewellery' )
-				: __( 'A WhatsApp link is shown after the shop publishes a WhatsApp number.', 'garments-jewellery' ),
-		),
-	);
-
 	$html = '';
-	foreach ( $items as $item ) {
+	foreach ( gj_content_faq_items() as $item ) {
 		$html .= '<details class="gj-content-faq"><summary>' . esc_html( $item[0] ) . '</summary>';
 		$html .= gj_content_p( $item[1] );
 		$html .= '</details>';
@@ -359,11 +335,6 @@ function gj_content_html_faqs() {
  *
  * @return bool
  */
-function gj_content_has_whatsapp() {
-	$public = gj_content_public();
-	return isset( $public['whatsappUrl'] ) && '' !== trim( (string) $public['whatsappUrl'] );
-}
-
 /**
  * Shipping page.
  *
@@ -374,11 +345,9 @@ function gj_content_html_shipping() {
 	$html = '';
 	if ( '' !== $note ) {
 		$html .= gj_content_p( $note );
-	} else {
-		$html .= gj_content_p( __( 'A delivery charge and a delivery time have not been published.', 'garments-jewellery' ) );
 	}
 
-	$html .= gj_content_p( __( 'Shipping zones and prices are set in the shop. This page does not promise a delivery date or a free-delivery amount.', 'garments-jewellery' ) );
+	$html .= gj_content_p( __( 'Any delivery charge is shown at checkout. This page does not promise a delivery date or a free-delivery amount.', 'garments-jewellery' ) );
 	return $html;
 }
 
@@ -388,10 +357,14 @@ function gj_content_html_shipping() {
  * @return string
  */
 function gj_content_html_returns() {
-	$html  = gj_content_p( __( 'The shop has not published a return window, an exchange rule, or a fee.', 'garments-jewellery' ) );
-	$html .= gj_content_p( __( 'Contact the shop before sending an item back. Do not ship a return until the shop has agreed.', 'garments-jewellery' ) );
-	if ( gj_content_has_contact() ) {
-		$html .= gj_content_p( __( 'The contact details are on the Contact page.', 'garments-jewellery' ) );
+	$html = gj_content_p( __( 'Contact the shop before sending an item back. Do not ship a return until the shop has agreed.', 'garments-jewellery' ) );
+	$link = gj_content_published_anchor( 'contact', __( 'Contact page', 'garments-jewellery' ) );
+	if ( '' !== $link ) {
+		$html .= '<p>' . sprintf(
+			/* translators: %s: contact page link. */
+			__( 'The contact details are on the %s.', 'garments-jewellery' ),
+			$link
+		) . '</p>';
 	}
 	return $html;
 }
@@ -452,8 +425,6 @@ function gj_content_html_terms() {
 				$legal
 			)
 		);
-	} else {
-		$html .= gj_content_p( __( 'A legal name has not been published.', 'garments-jewellery' ) );
 	}
 
 	$html .= gj_content_p( __( 'Prices are listed in PKR. Payment on this website is cash on delivery. Card payment is not offered here.', 'garments-jewellery' ) );
@@ -464,8 +435,18 @@ function gj_content_html_terms() {
 	}
 
 	$shipping = gj_content_fact( 'store', 'shippingNote' );
-	$html    .= gj_content_p( '' !== $shipping ? $shipping : __( 'Delivery charges have not been published on this page. Any charge that the shop has configured is shown at checkout.', 'garments-jewellery' ) );
-	$html    .= gj_content_p( __( 'A return window has not been published. See Returns and exchanges.', 'garments-jewellery' ) );
+	if ( '' !== $shipping ) {
+		$html .= gj_content_p( $shipping );
+	}
+
+	$returns = gj_content_published_anchor( 'returns', __( 'Returns and exchanges', 'garments-jewellery' ) );
+	if ( '' !== $returns ) {
+		$html .= '<p>' . sprintf(
+			/* translators: %s: returns page link. */
+			__( 'Read %s before sending an item back.', 'garments-jewellery' ),
+			$returns
+		) . '</p>';
+	}
 
 	$country = gj_content_fact( 'business', 'country' );
 	if ( '' !== $country ) {
@@ -651,4 +632,180 @@ function gj_content_draft_notice() {
 		)
 	);
 	echo '</p></div>';
+}
+
+/**
+ * Link to a published owned page, or an empty string.
+ *
+ * @param string $slug  Page slug.
+ * @param string $label Link text.
+ * @return string
+ */
+function gj_content_published_anchor( $slug, $label ) {
+	$page = gj_content_find_page( $slug );
+	if ( ! $page instanceof WP_Post || 'publish' !== $page->post_status || ! function_exists( 'get_permalink' ) ) {
+		return '';
+	}
+
+	$url = get_permalink( $page );
+	if ( ! is_string( $url ) || '' === $url ) {
+		return '';
+	}
+
+	return '<a href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
+}
+
+/**
+ * Show current owned copy when a stored page still contains setup sentences.
+ *
+ * @param string $content Post content.
+ * @return string
+ */
+function gj_content_present_page( $content ) {
+	if ( ! is_string( $content ) ) {
+		return '';
+	}
+
+	if ( function_exists( 'is_admin' ) && is_admin() ) {
+		return $content;
+	}
+
+	$on_page = function_exists( 'is_singular' ) && is_singular( 'page' ) && function_exists( 'in_the_loop' ) && in_the_loop() && is_main_query();
+	if ( ! $on_page || ! function_exists( 'get_post' ) ) {
+		return gj_content_strip_draft_policy_hrefs( $content );
+	}
+
+	$post = get_post();
+	if ( ! $post instanceof WP_Post ) {
+		return gj_content_strip_draft_policy_hrefs( $content );
+	}
+
+	$owned = function_exists( 'get_post_meta' ) && '1' === (string) get_post_meta( $post->ID, '_gj_content_owned', true );
+	if ( $owned && 'faqs' === $post->post_name ) {
+		return gj_content_html_faqs();
+	}
+
+	if ( $owned && gj_content_has_development_copy( $content ) ) {
+		$definitions = gj_content_definitions();
+		if ( isset( $definitions[ $post->post_name ] ) && function_exists( $definitions[ $post->post_name ]['builder'] ) ) {
+			$content = (string) call_user_func( $definitions[ $post->post_name ]['builder'] );
+		}
+	}
+
+	return gj_content_strip_draft_policy_hrefs( $content );
+}
+
+/**
+ * Whether stored page text still describes unfinished setup.
+ *
+ * @param string $content Post content.
+ * @return bool
+ */
+function gj_content_has_development_copy( $content ) {
+	$plain = function_exists( 'wp_strip_all_tags' ) ? wp_strip_all_tags( $content ) : $content;
+	foreach ( gj_content_development_phrases() as $phrase ) {
+		if ( false !== strpos( $plain, $phrase ) ) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
+ * Remove anchors that point at an owned page which is not published.
+ *
+ * @param string $html HTML.
+ * @return string
+ */
+function gj_content_strip_draft_policy_hrefs( $html ) {
+	if ( false === stripos( $html, 'href=' ) || ! function_exists( 'get_permalink' ) ) {
+		return $html;
+	}
+
+	foreach ( array_keys( gj_content_definitions() ) as $slug ) {
+		$page = gj_content_find_page( $slug );
+		if ( ! $page instanceof WP_Post || 'publish' === $page->post_status ) {
+			continue;
+		}
+
+		$url = get_permalink( $page );
+		if ( ! is_string( $url ) || '' === $url ) {
+			continue;
+		}
+
+		$pattern  = '#<a\b[^>]*href=(["\'])' . preg_quote( $url, '#' ) . '\1[^>]*>(.*?)</a>#is';
+		$replaced = preg_replace( $pattern, '$2', $html );
+		if ( is_string( $replaced ) ) {
+			$html = $replaced;
+		}
+	}
+
+	return $html;
+}
+
+/**
+ * Effective terms page id. Drafts are not returned.
+ *
+ * @param mixed $value Stored option.
+ * @return string
+ */
+function gj_content_filter_terms_option( $value ) {
+	return (string) gj_content_resolved_terms_id( $value );
+}
+
+/**
+ * Checkout terms page. Acceptance uses this id only when the page is published.
+ *
+ * @param mixed $page_id Page id.
+ * @return int
+ */
+function gj_content_filter_terms_page_id( $page_id ) {
+	return gj_content_resolved_terms_id( $page_id );
+}
+
+/**
+ * Resolve the terms page without offering a draft.
+ *
+ * @param mixed $configured Configured page id.
+ * @return int
+ */
+function gj_content_resolved_terms_id( $configured ) {
+	$configured_id     = (int) $configured;
+	$configured_status = '';
+	if ( $configured_id > 0 && function_exists( 'get_post_status' ) ) {
+		$configured_status = (string) get_post_status( $configured_id );
+	}
+
+	$owned        = gj_content_find_page( 'terms' );
+	$owned_id     = $owned instanceof WP_Post ? (int) $owned->ID : 0;
+	$owned_status = $owned instanceof WP_Post ? (string) $owned->post_status : '';
+
+	return gj_content_terms_page_for_acceptance( $configured_id, $configured_status, $owned_id, $owned_status );
+}
+
+/**
+ * Point WooCommerce at the published terms page, and clear a draft selection.
+ */
+function gj_content_sync_terms_option() {
+	if ( ! function_exists( 'get_option' ) || ! function_exists( 'update_option' ) ) {
+		return;
+	}
+
+	$filtered = function_exists( 'has_filter' ) ? has_filter( 'option_woocommerce_terms_page_id', 'gj_content_filter_terms_option' ) : false;
+	if ( false !== $filtered ) {
+		remove_filter( 'option_woocommerce_terms_page_id', 'gj_content_filter_terms_option' );
+	}
+
+	$stored = get_option( 'woocommerce_terms_page_id' );
+
+	if ( false !== $filtered ) {
+		add_filter( 'option_woocommerce_terms_page_id', 'gj_content_filter_terms_option' );
+	}
+
+	$resolved = gj_content_resolved_terms_id( $stored );
+	$current  = (int) $stored;
+	if ( $resolved !== $current ) {
+		update_option( 'woocommerce_terms_page_id', $resolved > 0 ? (string) $resolved : '' );
+	}
 }

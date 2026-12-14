@@ -44,7 +44,7 @@ function gj_theme_style_version() {
 	);
 
 	foreach ( $files as $file ) {
-		if ( ! is_readable( $file ) ) {
+		if ( ! gj_file_is_readable( $file ) ) {
 			continue;
 		}
 		$mtime = filemtime( $file );

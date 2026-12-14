@@ -71,7 +71,11 @@ function fs_checkout_settings_from_storage($stored) {
     if (! is_array($stored) || array() === $stored) {
         $stored = fs_checkout_default_settings();
     }
-    return fs_checkout_sanitize_settings($stored);
+    $settings = fs_checkout_sanitize_settings($stored);
+    if (fs_is_demo_whatsapp_number(isset($settings['whatsapp_number']) ? $settings['whatsapp_number'] : '')) {
+        $settings['whatsapp_number'] = '';
+    }
+    return $settings;
 }
 
 /**
@@ -344,6 +348,76 @@ function fs_emails_match($left, $right) {
 }
 
 /**
+ * Shape check before an order lookup. A failure is the same outcome as a mismatch.
+ *
+ * @param mixed $number Order number.
+ * @param mixed $email  Email.
+ * @param mixed $key    Order key.
+ * @return bool
+ */
+function fs_tracking_inputs_are_shaped($number, $email, $key) {
+    $number = fs_single_line($number);
+    $email  = strtolower(trim((string) $email));
+    $key    = trim((string) $key);
+    if (! preg_match('/^[A-Za-z0-9-]{1,32}$/', $number)) {
+        return false;
+    }
+    if (strlen($email) > 190 || ! fs_is_valid_email($email)) {
+        return false;
+    }
+    if (! preg_match('/^[A-Za-z0-9_]{10,190}$/', $key)) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Short-lived thank-you grant. This is not an order key.
+ *
+ * @param mixed $token Presented token.
+ * @return bool
+ */
+function fs_is_tracking_grant($token) {
+    return 1 === preg_match('/^[a-f0-9]{64}$/', (string) $token);
+}
+
+/**
+ * Drop tracking secrets from a URL so a link, cache, or referrer cannot carry them.
+ *
+ * @param mixed $url Absolute URL.
+ * @return string
+ */
+function fs_url_without_secrets($url) {
+    $url   = trim((string) $url);
+    $parts = parse_url($url);
+    if (! is_array($parts) || empty($parts['scheme']) || empty($parts['host'])) {
+        return '';
+    }
+    if (! preg_match('/\Ahttps?\z/i', (string) $parts['scheme'])) {
+        return '';
+    }
+    $query = array();
+    if (! empty($parts['query'])) {
+        parse_str((string) $parts['query'], $query);
+        if (! is_array($query)) {
+            $query = array();
+        }
+        foreach (array('key', 'order_key', 'fs_order_key', 'fs_order_email', 'fs_order_number', 'email') as $secret) {
+            unset($query[ $secret ]);
+        }
+    }
+    $rebuilt = $parts['scheme'] . '://' . $parts['host'];
+    if (! empty($parts['port'])) {
+        $rebuilt .= ':' . (int) $parts['port'];
+    }
+    $rebuilt .= isset($parts['path']) ? (string) $parts['path'] : '/';
+    if ($query) {
+        $rebuilt .= '?' . http_build_query($query);
+    }
+    return $rebuilt;
+}
+
+/**
  * Guest tracking needs the order number, the billing email, and the secret order key.
  * An account login is a separate check and is never implied by a mismatched user id.
  *
@@ -595,19 +669,35 @@ function fs_public_zone(array $zone, $cost) {
 }
 
 /**
+ * Accept local and international Pakistani mobiles and store one local form.
+ *
+ * 03001234567, 3001234567, 923001234567, +92 300 1234567, +92 0300 1234567,
+ * 0092 300 1234567, and 0923001234567 all become 03XXXXXXXXX.
+ * Landlines, other countries, short numbers, and repeated subscriber digits are empty.
+ *
  * @param mixed $raw Phone as typed.
  * @return string Local 03XXXXXXXXX or empty when invalid.
  */
 function fs_normalize_pk_phone($raw) {
     $digits = preg_replace('/\D+/', '', (string) $raw);
-    if (! is_string($digits) || '' === $digits) {
+    if (! is_string($digits) || '' === $digits || strlen($digits) > 15) {
         return '';
     }
-    if (0 === strpos($digits, '0092')) {
-        $digits = substr($digits, 4);
-    }
-    if (0 === strpos($digits, '92') && 12 === strlen($digits)) {
+    if (0 === strpos($digits, '00')) {
         $digits = substr($digits, 2);
+    }
+    if (13 === strlen($digits) && 0 === strpos($digits, '092')) {
+        $digits = substr($digits, 1);
+    }
+    if (0 === strpos($digits, '92')) {
+        $national = substr($digits, 2);
+        if (11 === strlen($national) && '0' === $national[0]) {
+            $digits = $national;
+        } elseif (10 === strlen($national) && '3' === $national[0]) {
+            $digits = '0' . $national;
+        } else {
+            return '';
+        }
     }
     if (10 === strlen($digits) && '3' === $digits[0]) {
         $digits = '0' . $digits;
@@ -620,6 +710,29 @@ function fs_normalize_pk_phone($raw) {
         return '';
     }
     return $digits;
+}
+
+/**
+ * The repository's WhatsApp example is not an owner number.
+ *
+ * @param mixed $number Candidate business number.
+ * @return bool
+ */
+function fs_is_demo_whatsapp_number($number) {
+    return '923001112233' === fs_whatsapp_number($number);
+}
+
+/**
+ * Business number for wa.me. Only fs_checkout_settings.whatsapp_number is authoritative.
+ *
+ * @param array<string, mixed> $settings Plugin settings.
+ * @return string
+ */
+function fs_checkout_whatsapp_number(array $settings) {
+    if (! isset($settings['whatsapp_number']) || fs_is_demo_whatsapp_number($settings['whatsapp_number'])) {
+        return '';
+    }
+    return fs_whatsapp_number($settings['whatsapp_number']);
 }
 
 /**

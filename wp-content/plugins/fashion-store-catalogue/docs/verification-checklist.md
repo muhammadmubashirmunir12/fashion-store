@@ -72,7 +72,7 @@ The script overwrites both CSV files. Run it before you edit the sample by hand,
 - [ ] After a garment size guide is saved on the product, that text appears on the product and the shop default does not replace it.
 - [ ] Save adds a product only in this browser. The wishlist page shortcode `[fs_catalogue_wishlist]` can remove it. No wishlist request is sent to the shop.
 - [ ] Opening two products shows the earlier one under Recently viewed. Turning the catalogue checkbox off stops new cookie updates from this plugin.
-- [ ] Quick preview shows the public name and price. A variable product links to the product page instead of adding a variation from the dialog.
+- [ ] Quick preview shows the public name and price. Choosing an in-stock variation in the dialog adds that variation. An out-of-stock variation does not.
 - [ ] An out-of-stock product shows the text badge Out of stock. A product on sale still uses WooCommerce's sale flash.
 - [ ] The product gallery still zooms, opens the lightbox, and slides when the theme supports those features.
 - [ ] Reviews can be submitted on a published product after native reviews are on. No sample review exists.

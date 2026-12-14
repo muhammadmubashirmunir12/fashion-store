@@ -57,6 +57,9 @@ fs_catalogue_check( '' === fs_catalogue_preferred_owner_text( '   ', '' ), 'Empt
 fs_catalogue_check( 'Cotton lawn' === fs_catalogue_preferred_owner_text( 'Cotton lawn', 'Shop default' ), 'Product text lost to the shop default.' );
 fs_catalogue_check( 'Shop default' === fs_catalogue_preferred_owner_text( '', 'Shop default' ), 'Shop default was ignored.' );
 fs_catalogue_check( '' === fs_catalogue_preferred_owner_text( '<p> </p>', '<p></p>' ), 'Empty HTML was treated as a measurement.' );
+fs_catalogue_check( fs_catalogue_image_url_is_photograph( 'https://shop.example/wp-content/uploads/kurta.jpg' ), 'A product photograph was rejected.' );
+fs_catalogue_check( ! fs_catalogue_image_url_is_photograph( 'https://shop.example/wp-content/uploads/woocommerce-placeholder.webp' ), 'The WooCommerce placeholder was treated as a photograph.' );
+fs_catalogue_check( ! fs_catalogue_image_url_is_photograph( '' ), 'An empty image address was treated as a photograph.' );
 
 fs_catalogue_check( fs_catalogue_guide_applies( array( 'womens-clothing', 'garments' ), 'garment' ), 'Garment guide missed the garments branch.' );
 fs_catalogue_check( ! fs_catalogue_guide_applies( array( 'rings', 'jewellery' ), 'garment' ), 'A ring inherited the garment guide.' );
@@ -112,6 +115,31 @@ fs_catalogue_check( ! fs_catalogue_root_relative_add_to_cart_url_is_safe( '//evi
 fs_catalogue_check( ! fs_catalogue_root_relative_add_to_cart_url_is_safe( '/shop/?add-to-cart=javascript:1' ), 'A script add-to-cart id was accepted.' );
 $subdir = fs_catalogue_build_add_to_cart_url( 'https://shop.example/store/', 12 );
 fs_catalogue_check( 'https://shop.example/store/?add-to-cart=12' === $subdir, 'A subdirectory storefront lost its path. Got ' . $subdir );
+$variation_url = fs_catalogue_build_add_to_cart_url(
+	$home,
+	10,
+	array(
+		'variation_id'        => 11,
+		'attribute_pa_size'   => 's',
+		'attribute_pa_colour' => 'maroon',
+		'evil'                => 'javascript:alert(1)',
+	)
+);
+fs_catalogue_check( false !== strpos( $variation_url, 'add-to-cart=10' ), 'Variation add to cart lost the parent product.' );
+fs_catalogue_check( false !== strpos( $variation_url, 'variation_id=11' ), 'Variation add to cart lost the variation.' );
+fs_catalogue_check( false !== strpos( $variation_url, 'attribute_pa_size=s' ), 'Variation add to cart lost the size.' );
+fs_catalogue_check( false !== strpos( $variation_url, 'attribute_pa_colour=maroon' ), 'Variation add to cart lost the colour.' );
+fs_catalogue_check( false === strpos( $variation_url, 'evil' ) && false === strpos( $variation_url, 'javascript' ), 'Variation add to cart accepted an extra parameter.' );
+fs_catalogue_check( fs_catalogue_add_to_cart_url_is_safe( $variation_url, $home ), 'The variation add-to-cart URL failed validation.' );
+
+require $root . '/includes/data-attributes.php';
+$definitions = fs_catalogue_attribute_definitions();
+foreach ( array( 'Black', 'Gold', 'Rose Gold', 'Grey', 'Lavender' ) as $colour_name ) {
+	fs_catalogue_check( isset( $definitions['colour']['terms'] ) && in_array( $colour_name, $definitions['colour']['terms'], true ), 'Colour classification lost ' . $colour_name . '.' );
+}
+foreach ( array( 'Mehndi', 'Barat', 'Walima', 'Nikah', 'Eid', 'Office', 'Party', 'Everyday' ) as $occasion_name ) {
+	fs_catalogue_check( isset( $definitions['occasion']['terms'] ) && in_array( $occasion_name, $definitions['occasion']['terms'], true ), 'Occasion attribute lost ' . $occasion_name . '.' );
+}
 
 $plugin_file = file_get_contents( $root . '/fashion-store-catalogue.php' );
 foreach ( array( 'class-fs-catalogue-sorting.php', 'class-fs-catalogue-swatches.php', 'class-fs-catalogue-facts.php', 'class-fs-catalogue-wishlist.php', 'class-fs-catalogue-recent.php', 'class-fs-catalogue-preview.php', 'class-fs-catalogue-badges.php', 'class-fs-catalogue-merchandising.php', 'class-fs-catalogue-search.php' ) as $file ) {
@@ -127,6 +155,7 @@ $installer = file_get_contents( $root . '/includes/class-fs-catalogue-installer.
 fs_catalogue_check( false === strpos( $installer, 'wp_insert_post' ), 'Installer gained product creation.' );
 fs_catalogue_check( false !== strpos( $installer, "'woocommerce_manage_stock'" ), 'Stock management setting is missing.' );
 fs_catalogue_check( false !== strpos( $installer, "'PKR'" ), 'PKR currency setting is missing.' );
+fs_catalogue_check( false === strpos( $installer, 'wc_update_attribute' ), 'Installer still overwrites an existing attribute.' );
 
 $sample = $root . '/import/sample-products-DEMONSTRATION.csv';
 $handle = fopen( $sample, 'rb' );
@@ -137,7 +166,19 @@ if ( is_array( $header ) && isset( $header[0] ) ) {
 }
 $owner_columns = array(
 	'meta:fs_catalogue_fabric',
+	'meta:fs_catalogue_pieces',
+	'meta:fs_catalogue_stitching',
+	'meta:fs_catalogue_dimensions',
+	'meta:fs_catalogue_inclusions',
+	'meta:fs_catalogue_size_spec',
 	'meta:fs_catalogue_care',
+	'meta:fs_catalogue_base_metal',
+	'meta:fs_catalogue_finish',
+	'meta:fs_catalogue_stone',
+	'meta:fs_catalogue_jewellery_dimensions',
+	'meta:fs_catalogue_jewellery_weight',
+	'meta:fs_catalogue_closure',
+	'meta:fs_catalogue_set_contents',
 	'meta:fs_catalogue_garment_guide',
 	'meta:fs_catalogue_ring_guide',
 	'meta:fs_catalogue_bangle_guide',
@@ -159,6 +200,10 @@ if ( false !== $handle ) {
 		}
 		fs_catalogue_check( isset( $data['meta:fs_catalogue_data'] ) && 'demonstration' === $data['meta:fs_catalogue_data'], 'A sample row is not marked demonstration.' );
 		fs_catalogue_check( isset( $data['Images'] ) && '' === $data['Images'], 'A sample row has an image.' );
+		fs_catalogue_check( isset( $data['Attribute 4 name'] ) && '' === $data['Attribute 4 name'], 'A sample row assigned an occasion.' );
+		if ( isset( $data['SKU'] ) && 'DEMO-GAR-MEN-001' === $data['SKU'] ) {
+			fs_catalogue_check( isset( $data['Cross-sells'] ) && false !== strpos( $data['Cross-sells'], 'DEMO-JW-SET-001' ), 'The demonstration garment no longer links to the jewellery set.' );
+		}
 		foreach ( $owner_columns as $column ) {
 			fs_catalogue_check( isset( $data[ $column ] ) && '' === $data[ $column ], 'Sample row invented ' . $column . '.' );
 		}

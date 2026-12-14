@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Fashion Store Catalogue
- * Description: Native WooCommerce catalogue for garments and jewellery. Creates categories, size, colour, and material attributes, Pakistani rupee settings, stock defaults, and shop filters. Adds owner-written size and care facts, swatches, and discovery tools. It does not publish products.
- * Version: 1.1.0
+ * Description: Native WooCommerce catalogue for garments and jewellery. Creates categories, size, colour, material, and occasion attributes, Pakistani rupee settings, stock defaults, and shop filters. Adds owner-written specifications, swatches, and discovery tools. It does not publish products.
+ * Version: 1.2.0
  * Author: Fashion Store Catalogue
  * Requires at least: 6.4
  * Requires PHP: 7.4
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FS_CATALOGUE_VERSION', '1.1.0' );
+define( 'FS_CATALOGUE_VERSION', '1.2.0' );
 define( 'FS_CATALOGUE_FILE', __FILE__ );
 define( 'FS_CATALOGUE_DIR', plugin_dir_path( __FILE__ ) );
 

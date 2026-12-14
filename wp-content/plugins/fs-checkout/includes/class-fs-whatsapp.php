@@ -27,7 +27,7 @@ class FS_WhatsApp {
      */
     public static function enqueue() {
         $settings = FS_Checkout_Plugin::settings();
-        $ready    = 'yes' === $settings['whatsapp_enabled'] && '' !== $settings['whatsapp_number'];
+        $ready    = 'yes' === $settings['whatsapp_enabled'] && '' !== fs_checkout_whatsapp_number($settings);
         $product  = $ready && 'yes' === $settings['whatsapp_product'] && function_exists('is_product') && is_product();
         $cart     = $ready && 'yes' === $settings['whatsapp_cart'] && function_exists('is_cart') && is_cart();
         $mini     = $ready && 'yes' === $settings['whatsapp_cart'];
@@ -177,7 +177,7 @@ class FS_WhatsApp {
      * @return bool
      */
     private static function enabled_for($flag, array $settings) {
-        return 'yes' === $settings['whatsapp_enabled'] && 'yes' === $settings[ $flag ] && '' !== $settings['whatsapp_number'];
+        return 'yes' === $settings['whatsapp_enabled'] && 'yes' === $settings[ $flag ] && '' !== fs_checkout_whatsapp_number($settings);
     }
 
     /**
@@ -237,13 +237,14 @@ class FS_WhatsApp {
      * @return void
      */
     private static function render_link(array $settings, $message, $name, $price, $variable) {
-        $url = fs_whatsapp_url($settings['whatsapp_number'], $message);
+        $number = fs_checkout_whatsapp_number($settings);
+        $url    = fs_whatsapp_url($number, $message);
         if ('' === $url) {
             return;
         }
         echo '<a class="button fs-wa" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"';
         echo ' href="' . esc_url($url) . '"';
-        echo ' data-number="' . esc_attr($settings['whatsapp_number']) . '"';
+        echo ' data-number="' . esc_attr($number) . '"';
         echo ' data-intro="' . esc_attr($settings['whatsapp_intro']) . '"';
         echo ' data-name="' . esc_attr($name) . '"';
         echo ' data-variation=""';

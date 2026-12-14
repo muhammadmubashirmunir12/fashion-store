@@ -175,6 +175,30 @@ function gj_storefront_customize( $wp_customize ) {
 		)
 	);
 
+	$wp_customize->add_setting(
+		'gj_storefront_hero_image',
+		array(
+			'default'           => 0,
+			'type'              => 'theme_mod',
+			'sanitize_callback' => 'absint',
+		)
+	);
+
+	if ( class_exists( 'WP_Customize_Media_Control' ) ) {
+		$wp_customize->add_control(
+			new WP_Customize_Media_Control(
+				$wp_customize,
+				'gj_storefront_hero_image',
+				array(
+					'section'     => 'gj_storefront',
+					'label'       => __( 'Hero image', 'garments-jewellery' ),
+					'description' => __( 'Choose an image from the media library. Leave it empty to use a garments or jewellery category image when the owner has set one.', 'garments-jewellery' ),
+					'mime_type'   => 'image',
+				)
+			)
+		);
+	}
+
 	$wp_customize->add_control(
 		'gj_storefront_whatsapp_place',
 		array(

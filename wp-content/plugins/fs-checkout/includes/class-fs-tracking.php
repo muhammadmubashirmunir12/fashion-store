@@ -19,6 +19,9 @@ class FS_Tracking {
     public static function init() {
         add_shortcode('fs_order_tracking', array(__CLASS__, 'shortcode'));
         add_action('admin_init', array(__CLASS__, 'ensure_page'));
+        add_action('template_redirect', array(__CLASS__, 'prepare_guest_access'), 1);
+        add_action('template_redirect', array(__CLASS__, 'late_headers'), 20);
+        add_action('wp_head', array(__CLASS__, 'referrer_meta'), 99);
         add_filter('wp_robots', array(__CLASS__, 'robots'));
         add_action('send_headers', array(__CLASS__, 'headers'));
     }
@@ -75,8 +78,49 @@ class FS_Tracking {
         if (! self::is_tracking_page()) {
             return;
         }
+        self::send_private_headers();
+    }
+
+    /**
+     * Keep the order key and the short-lived grant out of caches and referrers.
+     *
+     * @return void
+     */
+    /**
+     * Run after the theme and WooCommerce so this page keeps no-referrer and noindex.
+     *
+     * @return void
+     */
+    public static function late_headers() {
+        $confirmation = function_exists('is_order_received_page') && is_order_received_page();
+        if (! self::is_tracking_page() && ! $confirmation) {
+            return;
+        }
+        self::send_private_headers();
+    }
+
+    /**
+     * A late meta tag overrides a looser referrer policy printed earlier in the head.
+     *
+     * @return void
+     */
+    public static function referrer_meta() {
+        $confirmation = function_exists('is_order_received_page') && is_order_received_page();
+        if (! self::is_tracking_page() && ! $confirmation) {
+            return;
+        }
+        echo "<meta name=\"referrer\" content=\"no-referrer\" />\n";
+    }
+
+    /**
+     * @return void
+     */
+    public static function send_private_headers() {
         header('Referrer-Policy: no-referrer');
         header('Cache-Control: no-store, private, max-age=0');
+        header('Pragma: no-cache');
+        header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
+        header('X-Robots-Tag: noindex, nofollow');
     }
 
     /**
@@ -90,7 +134,7 @@ class FS_Tracking {
         ob_start();
         echo '<section class="fs-tracking">';
         echo '<h2>' . esc_html__('Track your order', 'fs-checkout') . '</h2>';
-        echo '<p>' . esc_html__('Enter the order number, the email used at checkout, and the order key from your confirmation page. A mismatch returns the same message whether or not an order exists.', 'fs-checkout') . '</p>';
+        echo '<p>' . esc_html__('Enter the order number, the email used at checkout, and the order key from your confirmation page. A mismatch returns the same message whether or not an order exists. The confirmation link can open this page once in the same browser without putting those details in the address.', 'fs-checkout') . '</p>';
         if ('' !== $result['error']) {
             echo '<p class="fs-tracking-error" role="alert">' . esc_html($result['error']) . '</p>';
         }
@@ -129,11 +173,29 @@ class FS_Tracking {
      * @return array{error: string, summary: array<string, mixed>|null}
      */
     private static function lookup_from_post() {
-        $empty = array(
+        $empty    = array(
             'error'   => '',
             'summary' => null,
         );
-        if (! isset($_POST['fs_order_tracking_nonce'])) {
+        $settings = FS_Checkout_Plugin::settings();
+        $cookie   = isset($_COOKIE['fs_track_grant']) ? (string) wp_unslash($_COOKIE['fs_track_grant']) : '';
+        $posted   = isset($_POST['fs_order_tracking_nonce']);
+        if ('' === $cookie && ! $posted) {
+            return $empty;
+        }
+        if (self::rate_limited($settings)) {
+            $empty['error'] = __('Too many attempts. Please wait a few minutes and try again.', 'fs-checkout');
+            return $empty;
+        }
+        if ('' !== $cookie) {
+            $order_id = self::redeem_grant($cookie);
+            $granted  = $order_id > 0 ? wc_get_order($order_id) : null;
+            if (is_a($granted, 'WC_Order')) {
+                $empty['summary'] = self::summary_for($granted);
+                return $empty;
+            }
+        }
+        if (! $posted) {
             return $empty;
         }
         $nonce = sanitize_text_field(wp_unslash($_POST['fs_order_tracking_nonce']));
@@ -145,16 +207,15 @@ class FS_Tracking {
             $empty['error'] = __('Those details do not match an order.', 'fs-checkout');
             return $empty;
         }
-        $settings = FS_Checkout_Plugin::settings();
-        if (self::rate_limited($settings)) {
-            $empty['error'] = __('Too many attempts. Please wait a few minutes and try again.', 'fs-checkout');
-            return $empty;
-        }
 
         $number = isset($_POST['fs_order_number']) ? sanitize_text_field(wp_unslash($_POST['fs_order_number'])) : '';
         $email  = isset($_POST['fs_order_email']) ? sanitize_email(wp_unslash($_POST['fs_order_email'])) : '';
         $key    = isset($_POST['fs_order_key']) ? sanitize_text_field(wp_unslash($_POST['fs_order_key'])) : '';
-        $order  = self::find_order($number);
+        if (! fs_tracking_inputs_are_shaped($number, $email, $key)) {
+            $empty['error'] = __('Those details do not match an order.', 'fs-checkout');
+            return $empty;
+        }
+        $order = self::find_order($number);
         if (! $order || ! self::authorize($order, $email, $key, $number)) {
             $empty['error'] = __('Those details do not match an order.', 'fs-checkout');
             return $empty;
@@ -224,7 +285,7 @@ class FS_Tracking {
      * @return void
      */
     private static function render_form() {
-        echo '<form class="fs-tracking-form" method="post" action="">';
+        echo '<form class="fs-tracking-form" method="post" action="' . esc_url(self::public_url()) . '" referrerpolicy="no-referrer" autocomplete="off">';
         wp_nonce_field('fs_order_tracking', 'fs_order_tracking_nonce');
         echo '<p class="fs-hp-wrap" aria-hidden="true"><label for="fs_company_website">Company website</label>';
         echo '<input type="text" name="fs_company_website" id="fs_company_website" value="" tabindex="-1" autocomplete="off" /></p>';
@@ -285,6 +346,203 @@ class FS_Tracking {
         $ttl           = max(1, $window - ($now - (int) $data['start']));
         set_transient($key, $data, $ttl);
         return (int) $data['count'] > $limit;
+    }
+
+    /**
+     * @return bool
+     */
+    /**
+     * Tracking page address with no order key, email, or grant in the query string.
+     *
+     * @return string
+     */
+    public static function public_url() {
+        self::ensure_page();
+        $page_id = (int) get_option('fs_checkout_tracking_page_id');
+        if ($page_id <= 0 || 'publish' !== get_post_status($page_id)) {
+            return '';
+        }
+        $url = get_permalink($page_id);
+        if (! is_string($url) || '' === $url) {
+            return '';
+        }
+        return fs_url_without_secrets($url);
+    }
+
+    /**
+     * Issue a one-use grant for a guest who already presented the order key.
+     * The transient stores the order id only. It does not copy the order key.
+     *
+     * @param int $order_id Order id.
+     * @return string Grant token, or empty when it could not be stored.
+     */
+    public static function issue_grant($order_id) {
+        $order_id = (int) $order_id;
+        if ($order_id <= 0) {
+            return '';
+        }
+        try {
+            $token = bin2hex(random_bytes(32));
+        } catch (Exception $exception) {
+            unset($exception);
+            return '';
+        }
+        if (! fs_is_tracking_grant($token)) {
+            return '';
+        }
+        $ttl = defined('MINUTE_IN_SECONDS') ? 15 * MINUTE_IN_SECONDS : 900;
+        set_transient(
+            self::grant_key($token),
+            array(
+                'order_id' => $order_id,
+            ),
+            $ttl
+        );
+        self::send_grant_cookie($token, time() + $ttl);
+        return $token;
+    }
+
+    /**
+     * Exchange a grant for an order id and delete it. A second use returns 0.
+     *
+     * @param string $token Grant from the thank-you cookie.
+     * @return int
+     */
+    /**
+     * Read a grant without spending it. The record contains an order id and nothing else.
+     *
+     * @param string $token Grant token.
+     * @return array<string, mixed>
+     */
+    public static function peek_grant($token) {
+        if (! fs_is_tracking_grant($token)) {
+            return array();
+        }
+        $stored = get_transient(self::grant_key($token));
+        return is_array($stored) ? $stored : array();
+    }
+
+    /**
+     * @param string $token Grant from the thank-you cookie.
+     * @return int
+     */
+    public static function redeem_grant($token) {
+        self::send_grant_cookie('', time() - 3600);
+        if (! fs_is_tracking_grant($token)) {
+            return 0;
+        }
+        $stored = get_transient(self::grant_key($token));
+        delete_transient(self::grant_key($token));
+        if (! is_array($stored) || empty($stored['order_id']) || isset($stored['order_key']) || isset($stored['email'])) {
+            return 0;
+        }
+        return (int) $stored['order_id'];
+    }
+
+    /**
+     * On the confirmation page, give an authorized guest a cookie the tracking link can redeem.
+     * A tracking address that already contains a secret is sent back without that secret.
+     *
+     * @return void
+     */
+    public static function prepare_guest_access() {
+        if (self::is_tracking_page()) {
+            self::redirect_secret_query();
+        }
+        if (! function_exists('is_order_received_page') || ! is_order_received_page()) {
+            return;
+        }
+        $order_id = absint(get_query_var('order-received'));
+        $order    = ($order_id > 0 && function_exists('wc_get_order')) ? wc_get_order($order_id) : null;
+        if (! is_a($order, 'WC_Order')) {
+            return;
+        }
+        $owner = (int) $order->get_user_id();
+        if ($owner > 0 && (int) get_current_user_id() === $owner) {
+            return;
+        }
+        $given = isset($_GET['key']) ? sanitize_text_field(wp_unslash($_GET['key'])) : '';
+        if (! fs_strings_match($order->get_order_key(), $given)) {
+            return;
+        }
+        self::ensure_page();
+        self::issue_grant((int) $order->get_id());
+    }
+
+    /**
+     * @return void
+     */
+    private static function redirect_secret_query() {
+        $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string) $_SERVER['REQUEST_METHOD']) : 'GET';
+        if (! in_array($method, array('GET', 'HEAD'), true) || ! self::query_has_secrets()) {
+            return;
+        }
+        $host = isset($_SERVER['HTTP_HOST']) ? (string) $_SERVER['HTTP_HOST'] : '';
+        $uri  = isset($_SERVER['REQUEST_URI']) ? (string) $_SERVER['REQUEST_URI'] : '';
+        if ('' === $host || '' === $uri) {
+            return;
+        }
+        $scheme  = (function_exists('is_ssl') && is_ssl()) ? 'https' : 'http';
+        $target  = fs_url_without_secrets($scheme . '://' . $host . $uri);
+        if ('' === $target) {
+            return;
+        }
+        wp_safe_redirect($target);
+        exit;
+    }
+
+    /**
+     * @return bool
+     */
+    private static function query_has_secrets() {
+        foreach (array('key', 'order_key', 'fs_order_key', 'fs_order_email', 'fs_order_number') as $name) {
+            if (isset($_GET[ $name ]) && '' !== trim((string) wp_unslash($_GET[ $name ]))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param string $token Grant token.
+     * @return string
+     */
+    private static function grant_key($token) {
+        return 'fs_tg_' . substr(hash_hmac('sha256', (string) $token, wp_salt('auth')), 0, 32);
+    }
+
+    /**
+     * @param string $token   Cookie value. Empty clears it.
+     * @param int    $expires Unix time.
+     * @return void
+     */
+    private static function send_grant_cookie($token, $expires) {
+        if (headers_sent() || 'cli' === PHP_SAPI) {
+            return;
+        }
+        setcookie(
+            'fs_track_grant',
+            (string) $token,
+            array(
+                'expires'  => (int) $expires,
+                'path'     => self::cookie_path(),
+                'secure'   => function_exists('is_ssl') && is_ssl(),
+                'httponly' => true,
+                'samesite' => 'Strict',
+            )
+        );
+    }
+
+    /**
+     * @return string
+     */
+    private static function cookie_path() {
+        $url  = self::public_url();
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        if ('' === $path) {
+            return '/';
+        }
+        return $path;
     }
 
     /**

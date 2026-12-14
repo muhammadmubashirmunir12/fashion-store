@@ -8,6 +8,35 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
+ * Check that a path is a file PHP can open.
+ *
+ * The Windows access check can report false inside restricted processes even
+ * when the file can be opened.
+ *
+ * @param string $path Local file path.
+ * @return bool
+ */
+function gj_file_is_readable( $path ) {
+	if ( ! is_file( $path ) ) {
+		return false;
+	}
+	if ( is_readable( $path ) ) {
+		return true;
+	}
+	if ( 'Windows' !== PHP_OS_FAMILY ) {
+		return false;
+	}
+
+	$handle = @fopen( $path, 'rb' );
+	if ( false === $handle ) {
+		return false;
+	}
+
+	fclose( $handle );
+	return true;
+}
+
+/**
  * Read the store configuration.
  *
  * Use a dot path such as "brand.name". Do not call this function from a
@@ -86,7 +115,7 @@ function gj_module_uri( $slug ) {
  * @return string
  */
 function gj_asset_version( $absolute_file ) {
-	if ( is_string( $absolute_file ) && is_readable( $absolute_file ) ) {
+	if ( is_string( $absolute_file ) && gj_file_is_readable( $absolute_file ) ) {
 		$mtime = filemtime( $absolute_file );
 		if ( false !== $mtime ) {
 			return (string) $mtime;

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Fashion Store Checkout
  * Description: Guest and account checkout, cash on delivery, optional bank transfer, Pakistan delivery rates, order tracking, and WhatsApp ordering links for WooCommerce.
- * Version: 1.1.0
+ * Version: 1.1.1
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -18,7 +18,7 @@ if (! defined('ABSPATH')) {
 define('FS_CHECKOUT_FILE', __FILE__);
 define('FS_CHECKOUT_DIR', plugin_dir_path(__FILE__));
 define('FS_CHECKOUT_URL', plugin_dir_url(__FILE__));
-define('FS_CHECKOUT_VERSION', '1.1.0');
+define('FS_CHECKOUT_VERSION', '1.1.1');
 
 require_once FS_CHECKOUT_DIR . 'includes/functions-pure.php';
 require_once FS_CHECKOUT_DIR . 'includes/class-fs-plugin.php';

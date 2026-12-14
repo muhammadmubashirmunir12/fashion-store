@@ -61,6 +61,9 @@ class FS_Checkout_Plugin {
         if (class_exists('WooCommerce')) {
             self::sync_core_payment_settings(self::settings());
         }
+        if (class_exists('FS_Tracking')) {
+            FS_Tracking::ensure_page();
+        }
         update_option('fs_checkout_needs_setup', 'yes');
     }
 
@@ -68,7 +71,30 @@ class FS_Checkout_Plugin {
      * @return array<string, mixed>
      */
     public static function settings() {
-        return fs_checkout_settings_from_storage(get_option('fs_checkout_settings', array()));
+        $stored   = get_option('fs_checkout_settings', array());
+        $settings = fs_checkout_settings_from_storage($stored);
+        self::remove_demo_whatsapp_number($stored);
+        return $settings;
+    }
+
+    /**
+     * Delete only the known test business number. Any other saved number stays.
+     *
+     * @param mixed $stored Raw option value.
+     * @return void
+     */
+    private static function remove_demo_whatsapp_number($stored) {
+        static $busy = false;
+        if ($busy || ! is_array($stored) || ! isset($stored['whatsapp_number'])) {
+            return;
+        }
+        if (! fs_is_demo_whatsapp_number($stored['whatsapp_number'])) {
+            return;
+        }
+        $busy = true;
+        $stored['whatsapp_number'] = '';
+        update_option('fs_checkout_settings', fs_checkout_sanitize_settings($stored));
+        $busy = false;
     }
 
     /**
@@ -158,7 +184,7 @@ class FS_Checkout_Plugin {
 
         $settings = self::settings();
         $needs    = array();
-        if ('yes' === $settings['whatsapp_enabled'] && '' === $settings['whatsapp_number']) {
+        if ('yes' === $settings['whatsapp_enabled'] && '' === fs_checkout_whatsapp_number($settings)) {
             $needs[] = 'Add the WhatsApp business number.';
         }
         $priced = false;

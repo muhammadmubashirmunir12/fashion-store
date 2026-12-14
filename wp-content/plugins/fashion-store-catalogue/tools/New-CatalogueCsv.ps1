@@ -64,9 +64,26 @@ $Columns = @(
     'Attribute 3 visible',
     'Attribute 3 global',
     'Attribute 3 default',
+    'Attribute 4 name',
+    'Attribute 4 value(s)',
+    'Attribute 4 visible',
+    'Attribute 4 global',
+    'Attribute 4 default',
     'meta:fs_catalogue_data',
     'meta:fs_catalogue_fabric',
+    'meta:fs_catalogue_pieces',
+    'meta:fs_catalogue_stitching',
+    'meta:fs_catalogue_dimensions',
+    'meta:fs_catalogue_inclusions',
+    'meta:fs_catalogue_size_spec',
     'meta:fs_catalogue_care',
+    'meta:fs_catalogue_base_metal',
+    'meta:fs_catalogue_finish',
+    'meta:fs_catalogue_stone',
+    'meta:fs_catalogue_jewellery_dimensions',
+    'meta:fs_catalogue_jewellery_weight',
+    'meta:fs_catalogue_closure',
+    'meta:fs_catalogue_set_contents',
     'meta:fs_catalogue_garment_guide',
     'meta:fs_catalogue_ring_guide',
     'meta:fs_catalogue_bangle_guide'
@@ -329,7 +346,19 @@ foreach ($row in $rows) {
     }
     foreach ($factColumn in @(
         'meta:fs_catalogue_fabric',
+        'meta:fs_catalogue_pieces',
+        'meta:fs_catalogue_stitching',
+        'meta:fs_catalogue_dimensions',
+        'meta:fs_catalogue_inclusions',
+        'meta:fs_catalogue_size_spec',
         'meta:fs_catalogue_care',
+        'meta:fs_catalogue_base_metal',
+        'meta:fs_catalogue_finish',
+        'meta:fs_catalogue_stone',
+        'meta:fs_catalogue_jewellery_dimensions',
+        'meta:fs_catalogue_jewellery_weight',
+        'meta:fs_catalogue_closure',
+        'meta:fs_catalogue_set_contents',
         'meta:fs_catalogue_garment_guide',
         'meta:fs_catalogue_ring_guide',
         'meta:fs_catalogue_bangle_guide'
@@ -356,6 +385,11 @@ foreach ($row in $rows) {
     foreach ($flagColumn in @('Attribute 1 global', 'Attribute 2 global', 'Attribute 3 global', 'Attribute 1 visible', 'Attribute 2 visible', 'Attribute 3 visible')) {
         if ($row[$flagColumn] -ne '1') {
             $failures.Add("$label $flagColumn must be 1.")
+        }
+    }
+    foreach ($occasionColumn in @('Attribute 4 name', 'Attribute 4 value(s)', 'Attribute 4 visible', 'Attribute 4 global', 'Attribute 4 default')) {
+        if ($row[$occasionColumn] -ne '') {
+            $failures.Add("$label must leave $occasionColumn empty. Demonstration rows do not assign an occasion.")
         }
     }
 

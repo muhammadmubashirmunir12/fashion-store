@@ -183,7 +183,7 @@ class FS_Catalogue_Installer {
 	}
 
 	/**
-	 * Creates or updates one global attribute.
+	 * Creates one global attribute. An attribute the owner already has is left as saved.
 	 *
 	 * @param string $slug Attribute slug without the pa_ prefix.
 	 * @param string $name Attribute label.
@@ -202,9 +202,6 @@ class FS_Catalogue_Installer {
 		);
 
 		if ( $attribute_id ) {
-			if ( function_exists( 'wc_update_attribute' ) ) {
-				wc_update_attribute( $attribute_id, $args );
-			}
 			self::clear_attribute_cache();
 			return (int) $attribute_id;
 		}

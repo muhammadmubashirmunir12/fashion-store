@@ -28,12 +28,103 @@ class FS_Catalogue_Facts {
 	}
 
 	/**
+	 * Owner-written specifications. Empty values stay hidden and are not invented.
+	 *
+	 * @return array<string,array{label:string,help:string,group:string}>
+	 */
+	public static function specification_fields() {
+		return array(
+			'fs_catalogue_fabric'                => array(
+				'label' => __( 'Fabric', 'fashion-store-catalogue' ),
+				'help'  => __( 'Fabric note for this garment. Leave blank when you have not recorded it.', 'fashion-store-catalogue' ),
+				'group' => 'garment',
+			),
+			'fs_catalogue_pieces'                => array(
+				'label' => __( 'Pieces', 'fashion-store-catalogue' ),
+				'help'  => __( 'Number or names of pieces, written by you.', 'fashion-store-catalogue' ),
+				'group' => 'garment',
+			),
+			'fs_catalogue_stitching'             => array(
+				'label' => __( 'Stitching', 'fashion-store-catalogue' ),
+				'help'  => __( 'Stitching note for this garment.', 'fashion-store-catalogue' ),
+				'group' => 'garment',
+			),
+			'fs_catalogue_dimensions'            => array(
+				'label' => __( 'Dimensions', 'fashion-store-catalogue' ),
+				'help'  => __( 'Garment measurements you have recorded. This does not change the shipping dimensions.', 'fashion-store-catalogue' ),
+				'group' => 'garment',
+			),
+			'fs_catalogue_inclusions'            => array(
+				'label' => __( 'Inclusions', 'fashion-store-catalogue' ),
+				'help'  => __( 'Items included with this garment.', 'fashion-store-catalogue' ),
+				'group' => 'garment',
+			),
+			'fs_catalogue_size_spec'             => array(
+				'label' => __( 'Size', 'fashion-store-catalogue' ),
+				'help'  => __( 'A size note for this garment. The Size attribute still chooses the variation.', 'fashion-store-catalogue' ),
+				'group' => 'garment',
+			),
+			'fs_catalogue_base_metal'            => array(
+				'label' => __( 'Base metal', 'fashion-store-catalogue' ),
+				'help'  => __( 'Base metal you have recorded for this piece of jewellery.', 'fashion-store-catalogue' ),
+				'group' => 'jewellery',
+			),
+			'fs_catalogue_finish'                => array(
+				'label' => __( 'Finish', 'fashion-store-catalogue' ),
+				'help'  => __( 'Finish you have recorded.', 'fashion-store-catalogue' ),
+				'group' => 'jewellery',
+			),
+			'fs_catalogue_stone'                 => array(
+				'label' => __( 'Stone', 'fashion-store-catalogue' ),
+				'help'  => __( 'Stone note you have recorded. Leave blank when there is no stone to name.', 'fashion-store-catalogue' ),
+				'group' => 'jewellery',
+			),
+			'fs_catalogue_jewellery_dimensions'  => array(
+				'label' => __( 'Dimensions', 'fashion-store-catalogue' ),
+				'help'  => __( 'Jewellery measurements you have recorded. This does not change the shipping dimensions.', 'fashion-store-catalogue' ),
+				'group' => 'jewellery',
+			),
+			'fs_catalogue_jewellery_weight'      => array(
+				'label' => __( 'Weight', 'fashion-store-catalogue' ),
+				'help'  => __( 'Display weight you have recorded. This does not change the shipping weight.', 'fashion-store-catalogue' ),
+				'group' => 'jewellery',
+			),
+			'fs_catalogue_closure'               => array(
+				'label' => __( 'Closure', 'fashion-store-catalogue' ),
+				'help'  => __( 'Closure you have recorded.', 'fashion-store-catalogue' ),
+				'group' => 'jewellery',
+			),
+			'fs_catalogue_set_contents'          => array(
+				'label' => __( 'Set contents', 'fashion-store-catalogue' ),
+				'help'  => __( 'Pieces included in this jewellery set.', 'fashion-store-catalogue' ),
+				'group' => 'jewellery',
+			),
+			'fs_catalogue_care'                  => array(
+				'label' => __( 'Care', 'fashion-store-catalogue' ),
+				'help'  => __( 'Care instructions for this product.', 'fashion-store-catalogue' ),
+				'group' => 'shared',
+			),
+		);
+	}
+
+	/**
+	 * Product meta keys the owner can import, export, and edit.
+	 *
+	 * @return array<int,string>
+	 */
+	public static function stored_fact_keys() {
+		return array_merge( array_keys( self::specification_fields() ), array_keys( self::guide_fields() ) );
+	}
+
+	/**
 	 * Registers product editor and storefront hooks.
 	 */
 	public static function init() {
 		add_filter( 'woocommerce_product_data_tabs', array( __CLASS__, 'tab' ) );
 		add_action( 'woocommerce_product_data_panels', array( __CLASS__, 'panel' ) );
 		add_action( 'woocommerce_admin_process_product_object', array( __CLASS__, 'save_product' ) );
+		add_action( 'woocommerce_product_import_inserted_product_object', array( __CLASS__, 'normalize_imported_facts' ), 10, 2 );
+		add_filter( 'woocommerce_product_export_row_data', array( __CLASS__, 'export_row' ), 10, 2 );
 		add_action( 'woocommerce_product_bulk_edit_end', array( __CLASS__, 'bulk_fields' ) );
 		add_action( 'woocommerce_product_bulk_edit_save', array( __CLASS__, 'bulk_save' ) );
 		add_filter( 'woocommerce_product_tabs', array( __CLASS__, 'product_tabs' ) );
@@ -66,10 +157,24 @@ class FS_Catalogue_Facts {
 		echo '<div id="fs_catalogue_product_data" class="panel woocommerce_options_panel hidden">';
 		echo '<div class="options_group">';
 		echo '<input type="hidden" name="fs_catalogue_product_details" value="1" />';
-		echo '<p class="form-field">' . esc_html__( 'Leave a field blank when you have not recorded that fact. The shop will not invent fabric, care, or measurements.', 'fashion-store-catalogue' ) . '</p>';
+		echo '<p class="form-field">' . esc_html__( 'Leave a field blank when you have not recorded that fact. The shop will not invent fabric, metal, care, or measurements.', 'fashion-store-catalogue' ) . '</p>';
+		echo '<p class="form-field">' . esc_html__( 'To recommend a garment with jewellery, use the Linked Products tab. Upsells show on the product page, cross-sells show in the cart, and grouped products use WooCommerce’s grouped product. This catalogue does not keep a second recommendation list.', 'fashion-store-catalogue' ) . '</p>';
 
-		self::textarea( $product, 'fs_catalogue_fabric', __( 'Fabric', 'fashion-store-catalogue' ), __( 'Fabric or material note for this product.', 'fashion-store-catalogue' ) );
-		self::textarea( $product, 'fs_catalogue_care', __( 'Care', 'fashion-store-catalogue' ), __( 'Care instructions for this product.', 'fashion-store-catalogue' ) );
+		$groups = array(
+			'garment'   => __( 'Garment specifications', 'fashion-store-catalogue' ),
+			'jewellery' => __( 'Jewellery specifications', 'fashion-store-catalogue' ),
+			'shared'    => __( 'Care', 'fashion-store-catalogue' ),
+		);
+		foreach ( $groups as $group => $heading ) {
+			echo '<p class="form-field"><strong>' . esc_html( $heading ) . '</strong></p>';
+			foreach ( self::specification_fields() as $key => $field ) {
+				if ( $field['group'] !== $group ) {
+					continue;
+				}
+				self::textarea( $product, $key, $field['label'], $field['help'] );
+			}
+		}
+
 		self::textarea( $product, 'fs_catalogue_garment_guide', __( 'Garment size guide', 'fashion-store-catalogue' ), __( 'Shown on this product. If blank, a garment can use the shop default from WooCommerce → Catalogue.', 'fashion-store-catalogue' ) );
 		self::textarea( $product, 'fs_catalogue_ring_guide', __( 'Ring size guide', 'fashion-store-catalogue' ), __( 'Shown on this product. If blank, a ring can use the shop default.', 'fashion-store-catalogue' ) );
 		self::textarea( $product, 'fs_catalogue_bangle_guide', __( 'Bangle size guide', 'fashion-store-catalogue' ), __( 'Shown on this product. If blank, a bangle can use the shop default.', 'fashion-store-catalogue' ) );
@@ -89,11 +194,7 @@ class FS_Catalogue_Facts {
 			return;
 		}
 
-		$keys = array_merge(
-			array( 'fs_catalogue_fabric', 'fs_catalogue_care' ),
-			array_keys( self::guide_fields() )
-		);
-		foreach ( $keys as $key ) {
+		foreach ( self::stored_fact_keys() as $key ) {
 			$raw = isset( $_POST[ $key ] ) ? wp_kses_post( wp_unslash( $_POST[ $key ] ) ) : '';
 			if ( '' === fs_catalogue_plain_text( $raw ) ) {
 				$product->delete_meta_data( $key );
@@ -107,15 +208,13 @@ class FS_Catalogue_Facts {
 	 * Bulk-edit inputs. A blank value does not change existing products.
 	 */
 	public static function bulk_fields() {
-		echo '<div class="inline-edit-group">';
-		echo '<label class="alignleft"><span class="title">' . esc_html__( 'Fabric note', 'fashion-store-catalogue' ) . '</span>';
-		echo '<span class="input-text-wrap"><input type="text" name="fs_catalogue_fabric" value="" placeholder="' . esc_attr__( 'No change', 'fashion-store-catalogue' ) . '" /></span></label>';
-		echo '</div>';
-		echo '<div class="inline-edit-group">';
-		echo '<label class="alignleft"><span class="title">' . esc_html__( 'Care note', 'fashion-store-catalogue' ) . '</span>';
-		echo '<span class="input-text-wrap"><input type="text" name="fs_catalogue_care" value="" placeholder="' . esc_attr__( 'No change', 'fashion-store-catalogue' ) . '" /></span></label>';
-		echo '</div>';
-		echo '<p class="inline-edit-group">' . esc_html__( 'Leave fabric and care blank to keep each product as it is. Size guides are edited on the product or by CSV.', 'fashion-store-catalogue' ) . '</p>';
+		foreach ( self::specification_fields() as $key => $field ) {
+			echo '<div class="inline-edit-group">';
+			echo '<label class="alignleft"><span class="title">' . esc_html( $field['label'] ) . '</span>';
+			echo '<span class="input-text-wrap"><input type="text" name="' . esc_attr( $key ) . '" value="" placeholder="' . esc_attr__( 'No change', 'fashion-store-catalogue' ) . '" /></span></label>';
+			echo '</div>';
+		}
+		echo '<p class="inline-edit-group">' . esc_html__( 'Leave a specification blank to keep each product as it is. Size guides are edited on the product or by CSV.', 'fashion-store-catalogue' ) . '</p>';
 	}
 
 	/**
@@ -128,7 +227,7 @@ class FS_Catalogue_Facts {
 			return;
 		}
 
-		foreach ( array( 'fs_catalogue_fabric', 'fs_catalogue_care' ) as $key ) {
+		foreach ( array_keys( self::specification_fields() ) as $key ) {
 			if ( ! isset( $_REQUEST[ $key ] ) ) {
 				continue;
 			}
@@ -152,9 +251,9 @@ class FS_Catalogue_Facts {
 			return $tabs;
 		}
 
-		if ( self::has_care_content( $product ) ) {
+		if ( self::has_specification_content( $product ) ) {
 			$tabs['fs_catalogue_care'] = array(
-				'title'    => __( 'Fabric and care', 'fashion-store-catalogue' ),
+				'title'    => __( 'Specifications', 'fashion-store-catalogue' ),
 				'priority' => 15,
 				'callback' => array( __CLASS__, 'render_care_tab' ),
 			);
@@ -191,7 +290,27 @@ class FS_Catalogue_Facts {
 			return;
 		}
 
-		self::section( __( 'Fabric', 'fashion-store-catalogue' ), (string) $product->get_meta( 'fs_catalogue_fabric' ) );
+		$groups = array(
+			'garment'   => __( 'Garment', 'fashion-store-catalogue' ),
+			'jewellery' => __( 'Jewellery', 'fashion-store-catalogue' ),
+			'shared'    => '',
+		);
+		foreach ( $groups as $group => $heading ) {
+			$markup = '';
+			foreach ( self::specification_fields() as $key => $field ) {
+				if ( $field['group'] !== $group ) {
+					continue;
+				}
+				$markup .= self::section_markup( $field['label'], (string) $product->get_meta( $key ) );
+			}
+			if ( '' === $markup ) {
+				continue;
+			}
+			if ( '' !== $heading ) {
+				echo '<h3>' . esc_html( $heading ) . '</h3>';
+			}
+			echo $markup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
 
 		$materials = array();
 		if ( taxonomy_exists( 'pa_material' ) ) {
@@ -207,8 +326,61 @@ class FS_Catalogue_Facts {
 			}
 			echo '</ul>';
 		}
+	}
 
-		self::section( __( 'Care', 'fashion-store-catalogue' ), (string) $product->get_meta( 'fs_catalogue_care' ) );
+	/**
+	 * Removes blank imported facts so an empty CSV cell does not leave a placeholder claim.
+	 *
+	 * @param WC_Product          $product Product.
+	 * @param array<string,mixed> $data    Imported row.
+	 */
+	public static function normalize_imported_facts( $product, $data ) {
+		unset( $data );
+		if ( ! $product instanceof WC_Product ) {
+			return;
+		}
+
+		$changed = false;
+		foreach ( self::stored_fact_keys() as $key ) {
+			if ( '' !== fs_catalogue_plain_text( (string) $product->get_meta( $key ) ) ) {
+				continue;
+			}
+			if ( ! $product->meta_exists( $key ) ) {
+				continue;
+			}
+			$product->delete_meta_data( $key );
+			$changed = true;
+		}
+		if ( $changed ) {
+			$product->save();
+		}
+	}
+
+	/**
+	 * Adds filled specification columns to the native product export.
+	 *
+	 * @param array<string,mixed> $row     Export row.
+	 * @param WC_Product          $product Product.
+	 * @return array<string,mixed>
+	 */
+	public static function export_row( $row, $product ) {
+		if ( ! is_array( $row ) || ! $product instanceof WC_Product ) {
+			return $row;
+		}
+
+		foreach ( self::stored_fact_keys() as $key ) {
+			$column = 'meta:' . $key;
+			if ( array_key_exists( $column, $row ) ) {
+				continue;
+			}
+			$value = (string) $product->get_meta( $key );
+			if ( '' === fs_catalogue_plain_text( $value ) ) {
+				continue;
+			}
+			$row[ $column ] = $value;
+		}
+
+		return $row;
 	}
 
 	/**
@@ -229,11 +401,13 @@ class FS_Catalogue_Facts {
 	 * @param WC_Product $product Product.
 	 * @return bool
 	 */
-	private static function has_care_content( $product ) {
-		if ( '' !== fs_catalogue_plain_text( (string) $product->get_meta( 'fs_catalogue_fabric' ) ) ) {
-			return true;
+	private static function has_specification_content( $product ) {
+		foreach ( array_keys( self::specification_fields() ) as $key ) {
+			if ( '' !== fs_catalogue_plain_text( (string) $product->get_meta( $key ) ) ) {
+				return true;
+			}
 		}
-		return '' !== fs_catalogue_plain_text( (string) $product->get_meta( 'fs_catalogue_care' ) );
+		return false;
 	}
 
 	/**

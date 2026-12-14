@@ -102,6 +102,10 @@ function gj_content_sync_items( $menu_id, $items ) {
 			if ( ! is_object( $item ) ) {
 				continue;
 			}
+			if ( gj_content_menu_item_is_hidden( $item ) && function_exists( 'wp_delete_post' ) ) {
+				wp_delete_post( (int) $item->ID, true );
+				continue;
+			}
 			$key = gj_content_item_key( $item->type, $item->object, $item->object_id, $item->url );
 			if ( isset( $seen[ $key ] ) && isset( $wanted[ $key ] ) && function_exists( 'wp_delete_post' ) ) {
 				wp_delete_post( (int) $item->ID, true );
@@ -298,6 +302,10 @@ function gj_content_page_item( $slug ) {
 		return null;
 	}
 
+	if ( 'faqs' === $slug && array() === gj_content_faq_items() ) {
+		return null;
+	}
+
 	return array(
 		'title'     => $page->post_title,
 		'type'      => 'post_type',
@@ -330,4 +338,82 @@ function gj_content_term_item( $slug ) {
 		'object_id' => (int) $term->term_id,
 		'url'       => '',
 	);
+}
+
+/**
+ * Drop a menu row that points at a draft owned page or an empty FAQ page.
+ *
+ * @param object $item Menu item.
+ * @return bool
+ */
+function gj_content_menu_item_is_hidden( $item ) {
+	if ( ! is_object( $item ) ) {
+		return false;
+	}
+
+	if ( isset( $item->type, $item->object ) && 'post_type' === $item->type && 'page' === $item->object && function_exists( 'get_post' ) ) {
+		$page = get_post( (int) $item->object_id );
+		if ( $page instanceof WP_Post && array_key_exists( $page->post_name, gj_content_definitions() ) ) {
+			if ( 'publish' !== $page->post_status ) {
+				return true;
+			}
+			if ( 'faqs' === $page->post_name && array() === gj_content_faq_items() ) {
+				return true;
+			}
+		}
+	}
+
+	$url = isset( $item->url ) ? (string) $item->url : '';
+	return '' !== $url && gj_content_url_points_at_draft_policy( $url );
+}
+
+/**
+ * Whether a URL targets an owned page that is not published.
+ *
+ * @param string $url Link URL.
+ * @return bool
+ */
+function gj_content_url_points_at_draft_policy( $url ) {
+	if ( ! function_exists( 'wp_parse_url' ) ) {
+		return false;
+	}
+
+	$path = wp_parse_url( $url, PHP_URL_PATH );
+	if ( ! is_string( $path ) ) {
+		return false;
+	}
+
+	$path = trim( $path, '/' );
+	if ( '' === $path ) {
+		return false;
+	}
+
+	$parts = explode( '/', $path );
+	$slug  = sanitize_title( (string) end( $parts ) );
+	if ( ! array_key_exists( $slug, gj_content_definitions() ) ) {
+		return false;
+	}
+
+	$page = gj_content_find_page( $slug );
+	return $page instanceof WP_Post && 'publish' !== $page->post_status;
+}
+
+/**
+ * Front-end menus never expose a draft policy page.
+ *
+ * @param array<int, object> $items Menu items.
+ * @return array<int, object>
+ */
+function gj_content_filter_nav_objects( $items ) {
+	if ( ! is_array( $items ) ) {
+		return array();
+	}
+
+	foreach ( $items as $key => $item ) {
+		if ( gj_content_menu_item_is_hidden( $item ) ) {
+			unset( $items[ $key ] );
+		}
+	}
+
+	return $items;
 }

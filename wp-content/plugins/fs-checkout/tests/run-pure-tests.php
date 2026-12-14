@@ -27,10 +27,17 @@ function fs_assert($condition, $message) {
 }
 
 fs_assert('03001234567' === fs_normalize_pk_phone('0300-1234567'), 'local mobile normalizes');
+fs_assert('03001234567' === fs_normalize_pk_phone('(0300) 123 4567'), 'spaced local mobile normalizes');
+fs_assert('03001234567' === fs_normalize_pk_phone('3001234567'), 'mobile without trunk zero normalizes');
 fs_assert('03001234567' === fs_normalize_pk_phone('+92 300 1234567'), 'international mobile normalizes');
+fs_assert('03001234567' === fs_normalize_pk_phone('+92 0300 1234567'), 'international mobile with trunk zero normalizes');
 fs_assert('03001234567' === fs_normalize_pk_phone('00923001234567'), '00 prefix normalizes');
+fs_assert('03001234567' === fs_normalize_pk_phone('0923001234567'), 'trunk zero before country code normalizes');
+fs_assert('03001234567' === fs_normalize_pk_phone('923001234567'), 'country code without plus normalizes');
 fs_assert('' === fs_normalize_pk_phone('02134567890'), 'landline rejected');
 fs_assert('' === fs_normalize_pk_phone('030012345'), 'short mobile rejected');
+fs_assert('' === fs_normalize_pk_phone('030012345678'), 'oversized local mobile rejected');
+fs_assert('' === fs_normalize_pk_phone('+1 300 123 4567'), 'foreign mobile rejected');
 fs_assert('' === fs_normalize_pk_phone('03000000000'), 'repeated digits rejected');
 fs_assert('' === fs_normalize_pk_phone(''), 'empty phone rejected');
 
@@ -116,14 +123,21 @@ fs_assert(array('') === array_values(array_unique($costs)), 'default delivery ch
 
 $clean = fs_checkout_sanitize_settings(
     array(
-        'whatsapp_number' => '+92 300 1112233',
+        'whatsapp_number' => '+92 321 1234567',
+        'number'          => '923001112233',
         'whatsapp_label'  => '<script>alert(1)</script> Order',
         'zones'           => array(
             array('label' => 'Lahore', 'cities' => 'Lahore', 'states' => 'Punjab', 'cost' => '180.50', 'fallback' => 'no'),
         ),
     )
 );
-fs_assert('923001112233' === $clean['whatsapp_number'], 'business number gains country code');
+fs_assert('923211234567' === $clean['whatsapp_number'], 'business number gains country code');
+fs_assert(! isset($clean['number']), 'a stray number key is not a second WhatsApp setting');
+$fixture = fs_checkout_settings_from_storage(array('whatsapp_number' => '923001112233', 'guest_checkout' => 'yes'));
+fs_assert('' === $fixture['whatsapp_number'], 'known test fixture is not the business number');
+$owner_number = fs_checkout_settings_from_storage(array('whatsapp_number' => '923211234567'));
+fs_assert('923211234567' === $owner_number['whatsapp_number'], 'a different business number is kept');
+fs_assert('' === fs_checkout_whatsapp_number(array('whatsapp_number' => '', 'number' => '923001112233')), 'only whatsapp_number is authoritative');
 fs_assert(false === strpos($clean['whatsapp_label'], '<'), 'button label strips tags');
 fs_assert('180.5' === $clean['zones'][0]['cost'], 'zone cost is stored from settings');
 fs_assert('PB' === $clean['zones'][0]['states'], 'province name maps to WooCommerce code');
@@ -147,6 +161,7 @@ fs_assert(false !== strpos($message, 'x 2'), 'message has quantity');
 fs_assert(false !== strpos($message, 'Rs 4,500'), 'message has price');
 fs_assert(false === strpos($message, 'Street'), 'message builder has no address field');
 fs_assert(false === strpos($message, '03001234567'), 'message builder has no customer phone');
+fs_assert(false === strpos($message, 'wc_order_'), 'message builder has no order key');
 
 $url = fs_whatsapp_url('923001112233', $message);
 fs_assert('' !== $url && 0 === strpos($url, 'https://wa.me/923001112233?text='), 'wa.me link uses configured number');
@@ -233,6 +248,14 @@ fs_assert(! fs_guest_can_track('a@example.com', 'b@example.com', 'wc_order_abcde
 fs_assert(! fs_guest_can_track('a@example.com', 'a@example.com', 'wc_order_abcdefghij', 'wc_order_zzzzzzzzzz', '15', '15'), 'a wrong order key cannot track an order');
 fs_assert(! fs_guest_can_track('a@example.com', 'a@example.com', 'wc_order_abcdefghij', 'wc_order_abcdefghij', '15', '16'), 'a wrong order number cannot track an order');
 fs_assert(fs_guest_can_track('A@Example.com', 'a@example.com', 'wc_order_abcdefghij', 'wc_order_abcdefghij', '15', '15'), 'matching email, key, and number can track');
+fs_assert(fs_tracking_inputs_are_shaped('15', 'a@example.com', 'wc_order_abcdefghij'), 'tracking input shape accepts the three secrets');
+fs_assert(! fs_tracking_inputs_are_shaped('15', 'a@example.com', 'short'), 'a short order key is rejected before lookup');
+fs_assert(! fs_tracking_inputs_are_shaped('../15', 'a@example.com', 'wc_order_abcdefghij'), 'an unsafe order number is rejected');
+fs_assert(fs_is_tracking_grant(str_repeat('ab', 32)), 'a 64 character grant is recognized');
+fs_assert(! fs_is_tracking_grant('wc_order_abcdefghij'), 'an order key is not a tracking grant');
+$clean_url = fs_url_without_secrets('https://shop.test/order-tracking/?key=wc_order_abcdefghij&fs_order_email=a%40example.com&page=2');
+fs_assert('https://shop.test/order-tracking/?page=2' === $clean_url, 'tracking secrets are removed from the public url');
+fs_assert(false === strpos($clean_url, 'wc_order_'), 'the public tracking url has no order key');
 fs_assert(! fs_account_can_view_order(4, 9), 'another customer cannot open the account order');
 fs_assert(fs_account_can_view_order(9, 9), 'the customer can open their own order');
 fs_assert(! fs_account_can_view_order(0, 9), 'a guest session is not an account view');

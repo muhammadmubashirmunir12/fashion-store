@@ -124,3 +124,17 @@ SMTP, when the owner is ready, is an external account on port 587 with STARTTLS.
 | Release QA | NO-GO | 8 Dec 2026 | Regressions, a read-only guest browse, and one out-of-stock variation passed. Checkout, mail, hosting, and a current package did not. |
 | Project director | Pending | | Required before any public upload. |
 | Store owner | Pending | | Required before any public upload. |
+
+## 9. Final acceptance readiness
+
+Prepared on 8 December 2026. No new release SHA was supplied, so this section does not replace the NO-GO above and does not mark a feature functional.
+
+| Item | State |
+| --- | --- |
+| Suite | `tools/qa/acceptance-catalog.php`, executed by `php tools/qa/run-acceptance.php` |
+| Integrated rows | NOT RUN. The runner withholds them until `FS_RELEASE_SHA` matches this worktree |
+| Isolated data | `fashion_store_agent_c` only. Ports 8080, 8081, and 8082 stay closed to this work |
+| Packaging | Not run |
+| Missing criteria | CF1, CF2, CF3, and CF5 are undefined. CF6 does not specify the fallback sentence. Occasion names are not confirmed. See `TEST_PLAN.md` section 9 |
+
+Preparation command, PHP 8.4.28, this worktree only: `php tools/qa/run-acceptance.php` printed `Acceptance preparation passed. Integrated acceptance is withheld.` Branch `phase5/agent-c` was at `29fe1b15d47d9fbadf7d95a8a943e31214100d95`. That SHA was not supplied as the fixed release, so it is not an acceptance result. The same run passed the regression locks, edge checks, static gate, `tools/check-theme.php` (91 PHP files), catalogue checks, checkout pure checks, and operations pure checks. `tools/qa/isolated-agent-c.ps1` printed a dry run and created no database. No browser journey was clicked. Ports 8080, 8081, and 8082 were not opened. No archive was built.

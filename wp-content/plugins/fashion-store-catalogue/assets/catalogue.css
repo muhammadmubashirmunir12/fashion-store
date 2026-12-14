@@ -2,7 +2,8 @@
 	display: inline-block;
 	margin: 0 0.35rem 0.35rem 0;
 	padding: 0.15rem 0.45rem;
-	border: 1px solid currentColor;
+	border: 1px solid var(--gj-color-accent, currentColor);
+	color: var(--gj-color-primary, inherit);
 	font-size: 0.75rem;
 	line-height: 1.4;
 }
@@ -21,15 +22,18 @@
 	min-height: 2.75rem;
 	min-width: 2.75rem;
 	padding: 0.25rem 0.55rem;
-	border: 1px solid currentColor;
-	background: transparent;
-	color: inherit;
+	border: 1px solid var(--gj-color-line, currentColor);
+	background: var(--gj-color-surface, transparent);
+	color: var(--gj-color-text, inherit);
 	cursor: pointer;
 }
 
 .fs-catalogue-swatch[aria-pressed="true"] {
-	outline: 2px solid currentColor;
+	outline: 2px solid var(--gj-color-accent, currentColor);
 	outline-offset: 2px;
+	border-color: var(--gj-color-accent, currentColor);
+	background: var(--gj-color-background, transparent);
+	color: var(--gj-color-primary, inherit);
 }
 
 .gj-store .fs-catalogue-swatch:focus-visible,
@@ -82,9 +86,18 @@
 	color: var(--gj-color-primary);
 }
 
-.gj-store .woocommerce-product-gallery--without-images .woocommerce-product-gallery__trigger,
+.gj-store .woocommerce-product-gallery.woocommerce-product-gallery--without-images,
+.gj-store .woocommerce-product-gallery.fs-catalogue-gallery-placeholder {
+	opacity: 1 !important;
+}
+
 .gj-store .woocommerce-product-gallery.fs-catalogue-gallery-placeholder .woocommerce-product-gallery__trigger {
 	display: none;
+}
+
+.gj-store .woocommerce-product-gallery.fs-catalogue-gallery-placeholder .woocommerce-product-gallery__image,
+.gj-store .woocommerce-product-gallery.woocommerce-product-gallery--without-images .woocommerce-product-gallery__image {
+	cursor: default;
 }
 
 .fs-catalogue-swatch:disabled {
@@ -113,12 +126,28 @@
 	width: min(40rem, calc(100vw - 1.5rem));
 	max-height: calc(100vh - 1.5rem);
 	padding: 1rem;
-	border: 1px solid currentColor;
-	color: inherit;
+	border: 1px solid var(--gj-color-line, currentColor);
+	background: var(--gj-color-surface, canvas);
+	color: var(--gj-color-text, inherit);
 }
 
 .fs-catalogue-preview::backdrop {
-	background: rgba(0, 0, 0, 0.45);
+	background: color-mix(in srgb, var(--gj-color-primary, canvastext) 55%, transparent);
+}
+
+.fs-catalogue-preview-choice {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	margin: 0 0 0.75rem;
+}
+
+.gj-store .fs-catalogue-preview select {
+	min-height: 2.75rem;
+	border: 1px solid var(--gj-color-line);
+	background: var(--gj-color-surface);
+	color: var(--gj-color-text);
+	font-family: inherit;
 }
 
 .fs-catalogue-preview-figure {

@@ -33,7 +33,7 @@ function gj_template_include( $template ) {
 	}
 
 	$front = gj_module_path( 'storefront' ) . '/templates/front-page.php';
-	if ( '' !== gj_module_path( 'storefront' ) && is_readable( $front ) ) {
+	if ( '' !== gj_module_path( 'storefront' ) && gj_file_is_readable( $front ) ) {
 		return $front;
 	}
 
@@ -101,7 +101,7 @@ function gj_locate_woocommerce_template( $template, $template_name, $template_pa
 	}
 
 	$candidate = $base . '/woocommerce/' . $template_name;
-	if ( is_readable( $candidate ) ) {
+	if ( gj_file_is_readable( $candidate ) ) {
 		return $candidate;
 	}
 

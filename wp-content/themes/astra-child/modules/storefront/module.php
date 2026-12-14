@@ -14,10 +14,12 @@
 
 defined( 'ABSPATH' ) || exit;
 
+require_once GJ_THEME_DIR . '/modules/storefront/includes/rules.php';
 require_once GJ_THEME_DIR . '/modules/storefront/includes/settings.php';
 require_once GJ_THEME_DIR . '/modules/storefront/includes/icons.php';
 require_once GJ_THEME_DIR . '/modules/storefront/includes/render.php';
 require_once GJ_THEME_DIR . '/modules/storefront/includes/products.php';
+require_once GJ_THEME_DIR . '/modules/storefront/includes/presentation.php';
 require_once GJ_THEME_DIR . '/modules/storefront/includes/home.php';
 
 /**
@@ -39,6 +41,10 @@ function gj_storefront_register() {
 	add_filter( 'woocommerce_account_menu_items', 'gj_storefront_account_menu', $priority );
 	add_filter( 'woocommerce_add_to_cart_fragments', 'gj_storefront_cart_fragment', $priority );
 	add_filter( 'woocommerce_output_related_products_args', 'gj_storefront_related_args', $priority );
+	add_filter( 'woocommerce_product_upsells_products_heading', 'gj_storefront_upsell_heading', $priority );
+	add_action( 'wp', 'gj_storefront_ensure_linked_product_hooks', $priority );
+	add_action( 'woocommerce_before_shop_loop_item_title', 'gj_storefront_demo_label', 6 );
+	add_action( 'woocommerce_before_shop_loop', 'gj_storefront_collection_kicker', 4 );
 	add_action( 'woocommerce_account_saved_endpoint', 'gj_storefront_render_saved' );
 	add_action( 'template_redirect', 'gj_storefront_handle_saved', $priority );
 	add_action( 'woocommerce_before_shop_loop_item', 'gj_storefront_card_save', 5 );
@@ -58,7 +64,7 @@ function gj_storefront_enqueue_assets() {
 		$deps[] = 'woocommerce-general';
 	}
 
-	if ( is_readable( $style ) ) {
+	if ( gj_file_is_readable( $style ) ) {
 		wp_enqueue_style(
 			'gj-storefront',
 			gj_module_uri( 'storefront' ) . '/assets/style.css',
@@ -68,7 +74,7 @@ function gj_storefront_enqueue_assets() {
 	}
 
 	$script = gj_module_path( 'storefront' ) . '/assets/navigation.js';
-	if ( is_readable( $script ) ) {
+	if ( gj_file_is_readable( $script ) ) {
 		wp_enqueue_script(
 			'gj-storefront-navigation',
 			gj_module_uri( 'storefront' ) . '/assets/navigation.js',
@@ -110,6 +116,10 @@ function gj_storefront_body_class( $classes ) {
 
 	if ( function_exists( 'is_product' ) && is_product() ) {
 		$classes[] = 'gj-product';
+	}
+
+	if ( function_exists( 'is_tax' ) && ( is_tax( 'pa_occasion' ) || is_tax( 'pa_colour' ) || is_tax( 'pa_color' ) ) ) {
+		$classes[] = 'gj-collection';
 	}
 
 	return $classes;

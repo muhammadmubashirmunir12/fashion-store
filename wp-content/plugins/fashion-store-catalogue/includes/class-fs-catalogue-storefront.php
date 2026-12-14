@@ -26,6 +26,10 @@ class FS_Catalogue_Storefront {
 	 */
 	public static function init() {
 		add_action( 'after_setup_theme', array( __CLASS__, 'enable_product_gallery' ), 20 );
+		add_filter( 'woocommerce_single_product_image_gallery_classes', array( __CLASS__, 'gallery_classes' ) );
+		add_filter( 'woocommerce_single_product_zoom_enabled', array( __CLASS__, 'gallery_feature_enabled' ) );
+		add_filter( 'woocommerce_single_product_photoswipe_enabled', array( __CLASS__, 'gallery_feature_enabled' ) );
+		add_filter( 'woocommerce_single_product_flexslider_enabled', array( __CLASS__, 'gallery_feature_enabled' ) );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
 		add_action( 'woocommerce_before_shop_loop', array( __CLASS__, 'render_filters_action' ), 15 );
 		add_action( 'woocommerce_no_products_found', array( __CLASS__, 'render_filters_action' ), 5 );
@@ -40,6 +44,104 @@ class FS_Catalogue_Storefront {
 		add_theme_support( 'wc-product-gallery-zoom' );
 		add_theme_support( 'wc-product-gallery-lightbox' );
 		add_theme_support( 'wc-product-gallery-slider' );
+	}
+
+	/**
+	 * Marks a gallery that has no product photograph, so the placeholder stays visible.
+	 *
+	 * @param array<int,string> $classes Gallery classes.
+	 * @return array<int,string>
+	 */
+	public static function gallery_classes( $classes ) {
+		if ( ! is_array( $classes ) ) {
+			$classes = array();
+		}
+		$product = self::gallery_product();
+		if ( $product instanceof WC_Product && ! self::product_has_photograph( $product ) ) {
+			$classes[] = 'fs-catalogue-gallery-placeholder';
+		}
+		return $classes;
+	}
+
+	/**
+	 * Leaves zoom, lightbox, and the slider off when the product has no photograph.
+	 *
+	 * A later variation photograph still uses the normal gallery script on a product that has one.
+	 *
+	 * @param mixed $enabled Theme support value.
+	 * @return mixed
+	 */
+	public static function gallery_feature_enabled( $enabled ) {
+		if ( ! function_exists( 'is_product' ) || ! is_product() ) {
+			return $enabled;
+		}
+		$product = self::gallery_product();
+		if ( $product instanceof WC_Product && ! self::product_has_photograph( $product ) ) {
+			return false;
+		}
+		return $enabled;
+	}
+
+	/**
+	 * Product currently being viewed.
+	 *
+	 * @return WC_Product|null
+	 */
+	private static function gallery_product() {
+		$product_id = function_exists( 'get_queried_object_id' ) ? (int) get_queried_object_id() : 0;
+		if ( $product_id < 1 && function_exists( 'get_the_ID' ) ) {
+			$product_id = (int) get_the_ID();
+		}
+		if ( $product_id < 1 || ! function_exists( 'wc_get_product' ) ) {
+			return null;
+		}
+		$product = wc_get_product( $product_id );
+		return $product instanceof WC_Product ? $product : null;
+	}
+
+	/**
+	 * Whether an attachment is a photograph the owner uploaded.
+	 *
+	 * @param int $attachment_id Attachment id.
+	 * @return bool
+	 */
+	public static function attachment_is_photograph( $attachment_id ) {
+		$attachment_id = (int) $attachment_id;
+		if ( $attachment_id < 1 || ! function_exists( 'wp_get_attachment_url' ) ) {
+			return false;
+		}
+		$url = wp_get_attachment_url( $attachment_id );
+		return is_string( $url ) && fs_catalogue_image_url_is_photograph( $url );
+	}
+
+	/**
+	 * Whether the product, its gallery, or a variation has a photograph.
+	 *
+	 * @param WC_Product $product Product.
+	 * @return bool
+	 */
+	public static function product_has_photograph( $product ) {
+		if ( ! $product instanceof WC_Product ) {
+			return false;
+		}
+
+		$ids = array_merge( array( $product->get_image_id() ), $product->get_gallery_image_ids() );
+		if ( $product->is_type( 'variable' ) ) {
+			foreach ( $product->get_children() as $child_id ) {
+				$child = wc_get_product( $child_id );
+				if ( $child instanceof WC_Product ) {
+					$ids[] = $child->get_image_id();
+				}
+			}
+		}
+
+		foreach ( $ids as $attachment_id ) {
+			if ( self::attachment_is_photograph( $attachment_id ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -102,7 +204,8 @@ class FS_Catalogue_Storefront {
 					'larger'      => __( 'Larger image', 'fashion-store-catalogue' ),
 					'sale'        => __( 'Sale', 'fashion-store-catalogue' ),
 					'addToCart'   => __( 'Add to cart', 'fashion-store-catalogue' ),
-					'choose'      => __( 'Choose size and colour on the product page.', 'fashion-store-catalogue' ),
+					'choose'      => __( 'Choose an in-stock option.', 'fashion-store-catalogue' ),
+					'outOfStock'  => __( 'Out of stock', 'fashion-store-catalogue' ),
 				),
 			)
 		);
@@ -114,6 +217,9 @@ class FS_Catalogue_Storefront {
 	 * @return bool
 	 */
 	private static function discovery_needed() {
+		if ( function_exists( 'is_front_page' ) && is_front_page() ) {
+			return true;
+		}
 		if ( function_exists( 'is_woocommerce' ) && ( is_woocommerce() || is_cart() ) ) {
 			return true;
 		}
@@ -194,6 +300,7 @@ class FS_Catalogue_Storefront {
 			'size'     => __( 'Size', 'fashion-store-catalogue' ),
 			'colour'   => __( 'Colour', 'fashion-store-catalogue' ),
 			'material' => __( 'Material', 'fashion-store-catalogue' ),
+			'occasion' => __( 'Occasion', 'fashion-store-catalogue' ),
 		);
 
 		foreach ( $attributes as $slug => $label ) {

@@ -87,6 +87,27 @@ function fs_catalogue_plain_text( $text ) {
 }
 
 /**
+ * Whether an image address is a product photograph rather than the WooCommerce placeholder.
+ *
+ * @param string $url Image address.
+ * @return bool
+ */
+function fs_catalogue_image_url_is_photograph( $url ) {
+	$url = trim( (string) $url );
+	if ( '' === $url ) {
+		return false;
+	}
+
+	$path = (string) parse_url( $url, PHP_URL_PATH );
+	$file = strtolower( basename( str_replace( '\\', '/', $path ) ) );
+	if ( '' === $file || false !== strpos( $file, 'woocommerce-placeholder' ) ) {
+		return false;
+	}
+
+	return true;
+}
+
+/**
  * Uses the product text when the owner filled it in, otherwise the shop default.
  *
  * An empty product value does not invent a measurement or care claim.
@@ -359,11 +380,12 @@ function fs_catalogue_root_relative_add_to_cart_url_is_safe( $url ) {
 /**
  * Builds a storefront add-to-cart URL from the public home URL.
  *
- * @param string $home_url   Storefront home URL.
- * @param int    $product_id Product ID.
+ * @param string              $home_url   Storefront home URL.
+ * @param int                 $product_id Parent or simple product ID.
+ * @param array<string,mixed> $extra      Optional variation id and attribute slugs.
  * @return string Empty when the result would leave the storefront.
  */
-function fs_catalogue_build_add_to_cart_url( $home_url, $product_id ) {
+function fs_catalogue_build_add_to_cart_url( $home_url, $product_id, $extra = array() ) {
 	$product_id = (int) $product_id;
 	$home       = fs_catalogue_parse_http_url( $home_url );
 	if ( $product_id < 1 || null === $home ) {
@@ -382,8 +404,23 @@ function fs_catalogue_build_add_to_cart_url( $home_url, $product_id ) {
 			$query = array();
 		}
 	}
-	unset( $query['add-to-cart'], $query['added-to-cart'] );
+	unset( $query['add-to-cart'], $query['added-to-cart'], $query['variation_id'] );
 	$query['add-to-cart'] = (string) $product_id;
+	if ( is_array( $extra ) ) {
+		if ( isset( $extra['variation_id'] ) && preg_match( '/^[1-9][0-9]*$/', (string) $extra['variation_id'] ) ) {
+			$query['variation_id'] = (string) $extra['variation_id'];
+		}
+		foreach ( $extra as $key => $value ) {
+			if ( ! is_string( $key ) || ! preg_match( '/^attribute_[a-z0-9_-]+$/', $key ) ) {
+				continue;
+			}
+			$slug = (string) $value;
+			if ( ! preg_match( '/^[a-z0-9_.-]+$/', $slug ) || false !== strpos( $slug, '..' ) ) {
+				continue;
+			}
+			$query[ $key ] = $slug;
+		}
+	}
 
 	$port    = '';
 	$default = 'https' === $home['scheme'] ? 443 : 80;

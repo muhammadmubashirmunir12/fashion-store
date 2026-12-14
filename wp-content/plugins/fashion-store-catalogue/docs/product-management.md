@@ -4,7 +4,7 @@ This catalogue uses WooCommerce itself: product categories, global attributes, t
 
 Copy the folder `fashion-store-catalogue` into `wp-content/plugins/`, then activate **Fashion Store Catalogue** in WordPress. WooCommerce must already be active. Open **WooCommerce → Catalogue** and confirm every category says Ready.
 
-The plugin creates the category tree, the Size, Colour, and Material attributes, and the store defaults below. It does not create products. Prices, stock figures, and descriptions in the sample file are demonstration data. Leave those rows as drafts, and delete them before the shop is used as a live catalogue.
+The plugin creates the category tree, the Size, Colour, Material, and Occasion attributes, and the store defaults below. It does not create products. Prices, stock figures, and descriptions in the sample file are demonstration data. Leave those rows as drafts, and delete them before the shop is used as a live catalogue.
 
 ## What the first setup changes
 
@@ -54,15 +54,16 @@ In the product editor, choose the child category. WooCommerce then counts the pr
 
 ## Attributes
 
-Three global attributes apply to both garments and jewellery:
+Four global attributes apply to both garments and jewellery:
 
 | Attribute | Used for | Examples |
 | --- | --- | --- |
 | Size | Garment sizes, children's ages, unstitched lengths, ring sizes, and bangle sizes | S, M, 5-6 Years, 3 Metre, 14, 2.6, 2.10 |
-| Colour | The colour choice shown on the product and in filters | Navy, Maroon, Gold, Rose Gold |
+| Colour | The colour choice shown on the product and in filters | Navy, Maroon, Gold, Rose Gold, Grey |
 | Material | Fabric or jewellery material | Lawn, Cotton, Kundan, Sterling Silver |
+| Occasion | One shared list for garments and jewellery | Mehndi, Barat, Walima, Nikah, Eid, Office, Party, Everyday |
 
-The full term lists are in `includes/data-attributes.php`. Add a missing colour or fabric under **Products → Attributes**. Open the attribute, choose **Configure terms**, and add the term. Use the same spelling in the CSV and in the editor. `2.10` is a bangle size, so keep that cell as text if you edit the CSV in a spreadsheet.
+The full term lists are in `includes/data-attributes.php`. A repair adds a missing catalogue term and leaves a term you already saved, including its name and swatch colour. It does not rename an attribute you have edited. Add another colour or occasion under **Products → Attributes**. Open the attribute, choose **Configure terms**, and add the term. Use the same spelling in the CSV and in the editor. `2.10` is a bangle size, so keep that cell as text if you edit the CSV in a spreadsheet.
 
 The shop filter lists only terms that are assigned to products in the current view. The long size list in admin does not all appear on the shop at once.
 
@@ -74,7 +75,7 @@ Use a simple product when the customer buys one version: one size, one colour, a
 2. Enter the product name and the two descriptions.
 3. Set the regular price in rupees. Leave the currency symbol out of the price box. WooCommerce formats it as PKR.
 4. Tick **Manage stock**, enter the quantity, and set the low-stock threshold when this product should warn you earlier than the store default of 2.
-5. In **Attributes**, add Size, Colour, and Material. Select **Used for variations** only on a variable product. On a simple product, tick **Visible on the product page** and choose one term each.
+5. In **Attributes**, add Size, Colour, and Material. Add Occasion when you have recorded one. Select **Used for variations** only on a variable product. On a simple product, tick **Visible on the product page** and choose one term each.
 6. Choose the category.
 7. Add images as described below.
 8. Publish when the listing is a real product you are ready to sell.
@@ -131,7 +132,7 @@ The sample file leaves `Images` empty on purpose. It does not attach photographs
 On the shop page and on category pages the catalogue prints WooCommerce's own widgets:
 
 - Product search
-- Size, Colour, and Material filters
+- Size, Colour, Material, and Occasion filters
 - Price filter
 - Active filters, with a link to remove each one
 
@@ -139,23 +140,23 @@ Search looks through published products, including SKU. Filters use the global a
 
 You can hide these blocks under **WooCommerce → Catalogue** if the theme already prints the same widgets.
 
-Attribute archives are on. A Size, Colour, or Material term can have its own archive page once a published product uses that term.
+Attribute archives are on. A Size, Colour, Material, or Occasion term can have its own archive page once a published product uses that term.
 
-Related products are WooCommerce's own related-products block. It shows up to four published products that share a category or a tag with the product being viewed. A shared tag links products across categories, so keep tags specific. Upsells are the products you choose on the product page under **Linked Products**. WooCommerce prints those on the product page. Cross-sells are the products WooCommerce shows in the cart, up to four. The cart keeps WooCommerce's own column count. Put SKUs in the CSV `Upsells` and `Cross-sells` columns, separated by commas. Those links point at simple or variable parent products, not at variations.
+Related products are WooCommerce's own related-products block. It shows up to four published products that share a category or a tag with the product being viewed. A shared tag links products across categories, so keep tags specific. To recommend a garment beside jewellery, use **Linked Products** on the product. Upsells are the products WooCommerce prints on the product page. Cross-sells are the products WooCommerce shows in the cart. Grouped products use WooCommerce’s grouped product. The catalogue caps upsells and cross-sells at four and does not keep a second list. Put SKUs in the CSV `Upsells`, `Cross-sells`, and `Grouped products` columns, separated by commas. Those links point at simple or variable parent products, not at variations. The demonstration menswear row cross-sells the demonstration jewellery set.
 
 The shop sort list keeps WooCommerce's menu order, popularity, rating, latest, and price sorts, and adds name A to Z and name Z to A. The default remains menu order until you change it under **WooCommerce → Settings → Products**.
 
-## Size, colour, fabric, and care
+## Size, colour, specifications, and care
 
 On a variable product, Size and Colour show as buttons as well as the normal dropdown. The dropdown is the control that saves the choice. Use it when the buttons are not suitable. A colour button gets a coloured chip only after you save a hex value, such as `#112233`, on that colour under **Products → Attributes → Colour**. Leave the hex blank to show the colour name with no chip. The shop does not invent a colour.
 
-Fabric, care, and size guides are blank until you write them.
+Specifications and size guides are blank until you write them.
 
-On the product editor, open **Catalogue facts**. Fill only the facts you have recorded. A blank field is hidden on the shop. The product's own guide replaces the shop default for that guide.
+On the product editor, open **Catalogue facts**. Garment fields are fabric, pieces, stitching, dimensions, inclusions, and size. Jewellery fields are base metal, finish, stone, dimensions, weight, closure, and set contents. Care applies to either product. Fill only the facts you have recorded. A blank field is hidden on the shop. These notes do not change the shipping weight or the shipping dimensions. The product's own guide replaces the shop default for that guide.
 
 Shop defaults for garment, ring, and bangle guides are under **WooCommerce → Catalogue**. A garment default is used for a product in **Garments** only when that product's garment guide is blank. Ring and bangle defaults work the same way for **Rings** and **Bangles**. A bracelet does not inherit the bangle guide.
 
-Assigned Material terms stay in WooCommerce's Additional information tab. When you write a fabric or care note, the Fabric and care tab also lists the material terms already assigned to that product.
+Assigned Material terms stay in WooCommerce's Additional information tab. When you write a specification, the Specifications tab also lists the material terms already assigned to that product.
 
 ## Wishlist, recently viewed, and quick preview
 
@@ -169,7 +170,7 @@ Save stores the product in that browser only. The shop does not receive the list
 
 Recently viewed uses WooCommerce's `woocommerce_recently_viewed` cookie and stores product numbers for products opened in that browser. Turn it off under **WooCommerce → Catalogue** if you do not want that cookie updated by this catalogue. The list appears under the product you are viewing.
 
-Quick preview opens a short public summary: name, price, gallery, stock text, and a link to the product. A simple in-stock product can use WooCommerce's add-to-cart link. A variable product asks the customer to choose size and colour on the product page, so the preview does not replace the variation form.
+Quick preview opens a short public summary: name, price, photographs, stock text, and a link to the product. A simple in-stock product can use WooCommerce's add-to-cart link. A variable product lists the same visible variations. Choosing an in-stock variation adds that variation. An out-of-stock variation cannot be added from the dialog. A product with no photograph does not show the WooCommerce placeholder as a photo, and its gallery does not open an empty zoom or lightbox.
 
 ## Sale, stock, reviews, and bulk editing
 
@@ -221,9 +222,22 @@ Save CSVs as UTF-8. The column names match the built-in importer. Keep them. On 
 | Attribute 1 default | The pre-selected value on a variable parent |
 | Attribute 2 | Colour, with the same five columns |
 | Attribute 3 | Material, with the same five columns |
+| Attribute 4 | Occasion, with the same five columns. Leave the name blank when the product has no occasion. |
 | meta:fs_catalogue_data | Leave blank on a real product. The sample rows use `demonstration`. |
 | meta:fs_catalogue_fabric | Fabric note you have recorded. Blank hides it. |
+| meta:fs_catalogue_pieces | Garment pieces you have recorded. Blank hides it. |
+| meta:fs_catalogue_stitching | Stitching note you have recorded. Blank hides it. |
+| meta:fs_catalogue_dimensions | Garment dimensions you have recorded. Blank hides it. |
+| meta:fs_catalogue_inclusions | Garment inclusions you have recorded. Blank hides it. |
+| meta:fs_catalogue_size_spec | Garment size note you have recorded. Blank hides it. The Size attribute is separate. |
 | meta:fs_catalogue_care | Care note you have recorded. Blank hides it. |
+| meta:fs_catalogue_base_metal | Jewellery base metal you have recorded. Blank hides it. |
+| meta:fs_catalogue_finish | Jewellery finish you have recorded. Blank hides it. |
+| meta:fs_catalogue_stone | Jewellery stone you have recorded. Blank hides it. |
+| meta:fs_catalogue_jewellery_dimensions | Jewellery dimensions you have recorded. Blank hides it. |
+| meta:fs_catalogue_jewellery_weight | Jewellery display weight you have recorded. Blank hides it. This is not the shipping weight. |
+| meta:fs_catalogue_closure | Jewellery closure you have recorded. Blank hides it. |
+| meta:fs_catalogue_set_contents | Jewellery set contents you have recorded. Blank hides it. |
 | meta:fs_catalogue_garment_guide | Garment measurements or fit notes for this product. Blank uses the shop default only for a garment, and only when that default exists. |
 | meta:fs_catalogue_ring_guide | Ring size notes for this product. |
 | meta:fs_catalogue_bangle_guide | Bangle size notes for this product. |
@@ -258,7 +272,7 @@ Every sample parent is a draft (`Published` `-1`) and hidden. Every sample name 
 
 Variation rows use `Published` `1`. That only enables the variation under its parent. The parent draft keeps the product off the shop, out of search, and out of related products.
 
-The sample leaves fabric, care, and every size guide blank. Those cells are not placeholder measurements.
+The sample leaves every specification, care note, and size guide blank. Those cells are not placeholder measurements. It also leaves Occasion blank.
 
 The sample covers:
 

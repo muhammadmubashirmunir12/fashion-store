@@ -57,7 +57,15 @@
 	}
 
 	function galleryHasRealImage(gallery) {
-		return !!(gallery && gallery.querySelector('img[data-large_image], video[data-large_image]'));
+		if (!gallery) {
+			return false;
+		}
+		var media = gallery.querySelector('img[data-large_image], video[data-large_image]');
+		if (!media) {
+			return false;
+		}
+		var src = media.getAttribute('data-large_image') || media.getAttribute('src') || '';
+		return src !== '' && !/woocommerce-placeholder/i.test(src);
 	}
 
 	function syncGalleryControl(gallery) {
@@ -313,21 +321,18 @@
 			dialog.appendChild(thumbs);
 		}
 
-		if (data.price) {
-			dialog.appendChild(field('p', '', data.price));
+		var priceNode = data.price ? field('p', 'fs-catalogue-preview-price', data.price) : null;
+		if (priceNode) {
+			dialog.appendChild(priceNode);
 		}
 		if (data.excerpt) {
 			dialog.appendChild(field('p', '', data.excerpt));
 		}
 
 		if (data.type === 'variable') {
-			dialog.appendChild(field('p', '', text.choose || 'Choose size and colour on the product page.'));
+			paintVariationCart(dialog, data, priceNode);
 		} else if (isAddToCartUrl(data.addToCartUrl)) {
-			var cart = document.createElement('a');
-			cart.className = 'button';
-			cart.href = data.addToCartUrl;
-			cart.textContent = text.addToCart || 'Add to cart';
-			dialog.appendChild(cart);
+			dialog.appendChild(addToCartLink(data.addToCartUrl));
 		}
 
 		if (isHttpUrl(data.permalink)) {
@@ -339,14 +344,131 @@
 		dialog.appendChild(closeButton(dialog));
 	}
 
-	document.addEventListener('click', function (event) {
-		var trigger = event.target.closest ? event.target.closest('.woocommerce-product-gallery__trigger') : null;
-		if (trigger) {
-			var gallery = trigger.closest('.woocommerce-product-gallery');
-			if (gallery && !galleryHasRealImage(gallery)) {
-				event.preventDefault();
-				event.stopPropagation();
+	function addToCartLink(url) {
+		var cart = document.createElement('a');
+		cart.className = 'button';
+		cart.href = url;
+		cart.textContent = text.addToCart || 'Add to cart';
+		return cart;
+	}
+
+	function paintVariationCart(dialog, data, priceNode) {
+		var variations = Array.isArray(data.variations) ? data.variations : [];
+		var note = field('p', 'fs-catalogue-preview-note', text.choose || 'Choose an in-stock option.');
+		var cartSlot = document.createElement('span');
+		if (!variations.length) {
+			dialog.appendChild(note);
+			return;
+		}
+
+		var fields = [];
+		variations.forEach(function (variation) {
+			if (!variation || !Array.isArray(variation.attributes)) {
+				return;
 			}
+			variation.attributes.forEach(function (attribute) {
+				if (!attribute || !attribute.key) {
+					return;
+				}
+				var fieldIndex = -1;
+				fields.forEach(function (existing, index) {
+					if (existing.key === attribute.key) {
+						fieldIndex = index;
+					}
+				});
+				if (fieldIndex < 0) {
+					fields.push({ key: attribute.key, label: attribute.label || attribute.key, options: [] });
+					fieldIndex = fields.length - 1;
+				}
+				var known = false;
+				fields[fieldIndex].options.forEach(function (option) {
+					if (option.slug === attribute.slug) {
+						known = true;
+					}
+				});
+				if (!known && attribute.slug) {
+					fields[fieldIndex].options.push({ slug: attribute.slug, value: attribute.value || attribute.slug });
+				}
+			});
+		});
+
+		var selects = [];
+		fields.forEach(function (attribute) {
+			var label = document.createElement('label');
+			label.className = 'fs-catalogue-preview-choice';
+			label.appendChild(document.createTextNode(attribute.label));
+			var select = document.createElement('select');
+			var empty = document.createElement('option');
+			empty.value = '';
+			empty.textContent = text.choose || 'Choose an in-stock option.';
+			select.appendChild(empty);
+			attribute.options.forEach(function (option) {
+				var node = document.createElement('option');
+				node.value = option.slug;
+				node.textContent = option.value;
+				select.appendChild(node);
+			});
+			select.addEventListener('change', syncChoice);
+			label.appendChild(select);
+			dialog.appendChild(label);
+			selects.push({ key: attribute.key, select: select });
+		});
+		dialog.appendChild(note);
+		dialog.appendChild(cartSlot);
+
+		function syncChoice() {
+			var selected = {};
+			var complete = true;
+			selects.forEach(function (entry) {
+				selected[entry.key] = entry.select.value;
+				if (!entry.select.value) {
+					complete = false;
+				}
+			});
+			cartSlot.textContent = '';
+			if (!complete) {
+				note.textContent = text.choose || 'Choose an in-stock option.';
+				return;
+			}
+			var match = null;
+			variations.forEach(function (variation) {
+				if (match || !variation || !Array.isArray(variation.attributes)) {
+					return;
+				}
+				var fits = fields.every(function (attribute) {
+					return variation.attributes.some(function (item) {
+						return item.key === attribute.key && item.slug === selected[attribute.key];
+					});
+				});
+				if (fits) {
+					match = variation;
+				}
+			});
+			if (!match) {
+				note.textContent = text.unavailable || 'That product is not available.';
+				return;
+			}
+			if (priceNode && match.price) {
+				priceNode.textContent = match.price;
+			}
+			if (!match.inStock || !isAddToCartUrl(match.addToCartUrl)) {
+				note.textContent = text.outOfStock || 'Out of stock';
+				return;
+			}
+			note.textContent = '';
+			cartSlot.appendChild(addToCartLink(match.addToCartUrl));
+		}
+	}
+
+	document.addEventListener('click', function (event) {
+		var opener = event.target.closest ? event.target.closest('.woocommerce-product-gallery__trigger, .woocommerce-product-gallery__image a') : null;
+		if (!opener) {
+			return;
+		}
+		var gallery = opener.closest('.woocommerce-product-gallery');
+		if (gallery && !galleryHasRealImage(gallery)) {
+			event.preventDefault();
+			event.stopPropagation();
 		}
 	}, true);
 

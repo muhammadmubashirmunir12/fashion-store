@@ -243,7 +243,7 @@ class FS_Catalogue_Admin {
 		echo '</ul>';
 		echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=product&page=product_importer' ) ) . '">' . esc_html__( 'Open the WooCommerce product importer', 'fashion-store-catalogue' ) . '</a> ';
 		echo '<a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=product' ) ) . '">' . esc_html__( 'Open bulk product editing', 'fashion-store-catalogue' ) . '</a></p>';
-		echo '<p>' . esc_html__( 'Bulk edit can set a fabric note and a care note on the selected products. Leave those boxes blank to keep the current text. Price, stock, and categories stay on WooCommerce’s own bulk edit. Wishlist pages use the shortcode [fs_catalogue_wishlist]. Colour chips are optional hex values on Products → Attributes → Colour.', 'fashion-store-catalogue' ) . '</p>';
+		echo '<p>' . esc_html__( 'Bulk edit can set garment and jewellery specifications on the selected products. Leave a box blank to keep the current text. Price, stock, categories, and Linked Products stay on WooCommerce’s own screens. Wishlist pages use the shortcode [fs_catalogue_wishlist]. Colour chips are optional hex values on Products → Attributes → Colour. Existing colour names are left in place when the catalogue adds a missing colour.', 'fashion-store-catalogue' ) . '</p>';
 
 		if ( is_array( $log ) && $log ) {
 			echo '<h2>' . esc_html__( 'Latest setup log', 'fashion-store-catalogue' ) . '</h2><ul>';

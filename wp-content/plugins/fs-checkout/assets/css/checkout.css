@@ -44,7 +44,7 @@
 }
 
 .fs-order-confirmed {
-    border: 1px solid #d9d9d9;
+    border: 1px solid var(--gj-color-line, #d9d9d9);
     padding: 1rem 1.1rem;
     margin: 0 0 1rem;
 }
@@ -75,6 +75,7 @@
 }
 
 .fs-wa:focus,
+.fs-track-order:focus,
 #place_order:focus,
 .woocommerce form .input-text:focus,
 .woocommerce form select:focus,
@@ -95,6 +96,7 @@
     .woocommerce form.checkout textarea,
         .woocommerce form.checkout #place_order,
     .fs-wa,
+    .fs-track-order,
     .fs-tracking-form .input-text,
     .fs-tracking-form .button,
     .woocommerce-cart .wc-proceed-to-checkout .checkout-button {

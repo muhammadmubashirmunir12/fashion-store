@@ -21,7 +21,8 @@ class FS_Catalogue_Merchandising {
 		add_filter( 'woocommerce_product_related_posts_relate_by_category', '__return_true' );
 		add_filter( 'woocommerce_product_related_posts_relate_by_tag', '__return_true' );
 		add_filter( 'woocommerce_output_related_products_args', array( __CLASS__, 'related_args' ) );
-		add_filter( 'woocommerce_cross_sells_total', array( __CLASS__, 'cross_sell_total' ) );
+		add_filter( 'woocommerce_cross_sells_total', array( __CLASS__, 'linked_total' ) );
+		add_filter( 'woocommerce_upsells_total', array( __CLASS__, 'linked_total' ) );
 	}
 
 	/**
@@ -37,11 +38,14 @@ class FS_Catalogue_Merchandising {
 	}
 
 	/**
-	 * Shows up to four merchant-linked cross-sells. Cart columns stay at WooCommerce's default.
+	 * Caps WooCommerce upsells and cross-sells at four.
+	 *
+	 * Those IDs are the owner's Linked Products, including a garment linked to jewellery.
+	 * This does not build another recommendation list.
 	 *
 	 * @return int
 	 */
-	public static function cross_sell_total() {
+	public static function linked_total() {
 		return 4;
 	}
 

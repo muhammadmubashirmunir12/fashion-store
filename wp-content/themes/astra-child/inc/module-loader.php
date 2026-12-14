@@ -93,7 +93,7 @@ function gj_load_modules() {
 		}
 
 		$file = $base . '/module.php';
-		if ( ! is_readable( $file ) ) {
+		if ( ! gj_file_is_readable( $file ) ) {
 			continue;
 		}
 
@@ -121,7 +121,7 @@ function gj_notice_missing_modules() {
 	$missing = array();
 	foreach ( array_keys( gj_module_registry() ) as $slug ) {
 		$base = gj_module_path( $slug );
-		if ( '' === $base || ! is_readable( $base . '/module.php' ) ) {
+		if ( '' === $base || ! gj_file_is_readable( $base . '/module.php' ) ) {
 			$missing[] = $slug;
 		}
 	}

@@ -585,16 +585,18 @@ function gj_storefront_compare_newest( $first, $second ) {
  * Native WooCommerce product loop.
  *
  * @param array<string, mixed> $query_args Product query.
+ * @param string               $empty      Customer sentence used when the list is empty.
  */
-function gj_storefront_products( $query_args ) {
+function gj_storefront_products( $query_args, $empty = '' ) {
 	$products = gj_storefront_get_products( $query_args );
 	if ( null === $products ) {
-		echo '<p class="gj-storefront-note">' . esc_html__( 'Products are listed here when WooCommerce is active.', 'garments-jewellery' ) . '</p>';
 		return;
 	}
 
 	if ( array() === $products ) {
-		echo '<p class="gj-storefront-note">' . esc_html__( 'No products are published in this section yet.', 'garments-jewellery' ) . '</p>';
+		if ( '' !== $empty ) {
+			echo '<p class="gj-storefront-note">' . esc_html( $empty ) . '</p>';
+		}
 		return;
 	}
 
@@ -608,7 +610,6 @@ function gj_storefront_products( $query_args ) {
  */
 function gj_storefront_render_product_list( $products ) {
 	if ( ! function_exists( 'wc_get_template_part' ) ) {
-		echo '<p class="gj-storefront-note">' . esc_html__( 'Products are listed here when WooCommerce is active.', 'garments-jewellery' ) . '</p>';
 		return;
 	}
 

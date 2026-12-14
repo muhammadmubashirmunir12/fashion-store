@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Size, colour, and material terms.
+ * Size, colour, material, and occasion terms.
  *
  * Term order is the shop filter order for a new catalogue. Existing terms keep
  * the order already saved in WooCommerce.
@@ -81,6 +81,16 @@ function fs_catalogue_attribute_definitions() {
 				'Silver',
 				'Rose Gold',
 				'Multicolour',
+				'Grey',
+				'Cream',
+				'Burgundy',
+				'Magenta',
+				'Olive',
+				'Turquoise',
+				'Champagne',
+				'Emerald',
+				'Coral',
+				'Lavender',
 			),
 		),
 		'material' => array(
@@ -112,6 +122,19 @@ function fs_catalogue_attribute_definitions() {
 				'Pearls',
 				'Beads',
 				'Resin',
+			),
+		),
+		'occasion' => array(
+			'name'  => 'Occasion',
+			'terms' => array(
+				'Mehndi',
+				'Barat',
+				'Walima',
+				'Nikah',
+				'Eid',
+				'Office',
+				'Party',
+				'Everyday',
 			),
 		),
 	);

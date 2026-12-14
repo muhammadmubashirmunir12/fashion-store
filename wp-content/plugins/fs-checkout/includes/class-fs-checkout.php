@@ -368,9 +368,8 @@ class FS_Checkout {
         }
         $order->set_billing_phone($phone);
         if (is_callable(array($order, 'get_shipping_phone')) && is_callable(array($order, 'set_shipping_phone'))) {
-            if (! $order->get_shipping_phone()) {
-                $order->set_shipping_phone($phone);
-            }
+            $shipping = fs_normalize_pk_phone($order->get_shipping_phone());
+            $order->set_shipping_phone('' === $shipping ? $phone : $shipping);
         }
     }
 
@@ -514,11 +513,11 @@ class FS_Checkout {
             return;
         }
 
-        $page_id = (int) get_option('fs_checkout_tracking_page_id');
+        $tracking = FS_Tracking::public_url();
         echo '<p>' . esc_html__('Save the order number, the email on this order, and the order key below. All three are required to check the status later, and they do not open anyone else\'s order.', 'fs-checkout') . '</p>';
         echo '<p><strong>' . esc_html__('Order key', 'fs-checkout') . '</strong> <code>' . esc_html($order->get_order_key()) . '</code></p>';
-        if ($page_id > 0 && 'publish' === get_post_status($page_id)) {
-            echo '<p><a href="' . esc_url(get_permalink($page_id)) . '">' . esc_html__('Track this order', 'fs-checkout') . '</a></p>';
+        if ('' !== $tracking) {
+            echo '<p><a class="button fs-track-order" href="' . esc_url($tracking) . '" rel="nofollow noreferrer" referrerpolicy="no-referrer">' . esc_html__('Track this order', 'fs-checkout') . '</a></p>';
         }
     }
 
@@ -631,8 +630,7 @@ class FS_Checkout {
         if (! function_exists('is_order_received_page') || ! is_order_received_page()) {
             return;
         }
-        header('Referrer-Policy: no-referrer');
-        header('Cache-Control: no-store, private, max-age=0');
+        FS_Tracking::send_private_headers();
     }
 
     /**

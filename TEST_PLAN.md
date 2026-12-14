@@ -268,3 +268,47 @@ Executed on 8 December 2026. The decision record is `RELEASE_CHECKLIST.md`.
 | CHK-01 through CHK-05, JOUR-02, EDGE-03, ORD, NTF, ISO-04 row read, SEC-01, SEC-03 through SEC-07, hosted deploy | NOT RUN or BLOCKED | No order was placed and no demonstration database was restored. SMTP is not configured. InfinityFree was not used. |
 
 **Recommendation: NO-GO.** See `RELEASE_CHECKLIST.md`.
+
+## 9. Final acceptance suite
+
+Prepared on 8 December 2026 by release QA on `phase5/agent-c`. The row source is `tools/qa/acceptance-catalog.php`. A row in this section is not a product PASS. Integrated rows stay **NOT RUN** until the integrator supplies the new fixed release SHA and that SHA is the commit checked out in this worktree.
+
+Run preparation, which does not open a shop database:
+
+`php tools/qa/run-acceptance.php`
+
+Integrated execution also requires `FS_RELEASE_SHA` equal to `HEAD`, `FS_RUN_INTEGRATED=1`, `FS_ACCEPT_DATABASE=fashion_store_agent_c`, and an `FS_ACCEPT_URL` that is not port 8080, 8081, or 8082. The runner still does not click the browser journeys. Those stays manual on the isolated site. `tools/qa/isolated-agent-c.ps1` is a dry run unless `-Apply` is passed with a MariaDB client and a defaults file kept outside this repository. `tools/qa/isolated-backup.ps1` remains the throwaway-container backup and does not attach to a shop database.
+
+| Area | Cases | Result until the release SHA |
+| --- | --- | --- |
+| Previous defect regressions | REG-SKU-01, REG-SKU-02, REG-PREV-01, REG-PREV-02, REG-HOME-01, REG-GAL-01, REG-NAV-01, REG-STYLE-01, REG-WIDTH-01, REG-EMOJI-01, REG-PAY-01, REG-FEAT-01, REG-CON-01, REG-PKG-01, REG-KEEP-01 | NOT RUN, except REG-PKG-01 which only forbids packaging during preparation |
+| CF1, CF2, CF3, CF5 | CF1-01, CF2-01, CF3-01, CF5-01 | BLOCKED. No written criterion |
+| CF4 draft policy links and terms | CF4-01, CF4-02 | NOT RUN |
+| CF6 meta description | CF6-01 | NOT RUN. Fallback sentence is unspecified |
+| SKU and variation search | REG-SKU-01, REG-SKU-02, SRCH-01 | NOT RUN in the browser. Pure term handling is a preparation lock |
+| Quick preview | REG-PREV-01, REG-PREV-02, PREV-01 | NOT RUN |
+| Gallery | REG-GAL-01 | NOT RUN |
+| Complete the Look | LOOK-01 | NOT RUN |
+| Shop by Occasion | OCC-01 | NOT RUN |
+| Shop by Colour | COL-01 | NOT RUN |
+| Shoppable lookbooks | BOOK-01 | NOT RUN |
+| Gifting and curated sets | GIFT-01 | NOT RUN |
+| Guest COD | COD-G-01, REG-PAY-01 | NOT RUN |
+| Registered COD | COD-R-01 | NOT RUN |
+| Stock reduction and cancellation | STK-01 | NOT RUN |
+| Customer-data isolation | ISO-01, COD-R-01 | ISO-01 is pure and may pass in preparation. Live rows stay NOT RUN |
+| 360px journey | MOB360-01, REG-WIDTH-01 | NOT RUN |
+| 390px journey | MOB390-01 | NOT RUN |
+| Security and permissions | SEC-01, SEC-02 | SEC-01 NOT RUN on a site. SEC-02 BLOCKED until a public host exists |
+| Backup and restoration | BAK-01 | NOT RUN for this SHA. The throwaway script is the procedure |
+| PHP 8.4 | PHP-01 | NOT RUN as a release result. Preparation may run the same commands on the current HEAD |
+| Performance and accessibility | PERF-01, A11Y-01, REG-CON-01, REG-STYLE-01 | NOT RUN in the browser |
+
+### Missing acceptance criteria
+
+- CF1, CF2, CF3, and CF5 have no definition in `FINAL_HANDOFF.md`, `FEATURE_MATRIX.md`, or `FINAL_PRODUCT_REQUIREMENTS.md`.
+- CF6 names a safe fallback that must not duplicate metadata. It does not say which sentence may be used. The case allows only the existing site title or brand name, or no description.
+- Occasion terms are owner-created on `pa_occasion`. A catalogue task names Mehndi, Barat, Walima, Nikah, Eid, Office, Party, and Everyday. Those names are not confirmed, so OCC-01 does not require them.
+- The parallel storefront task names Wear It With. `FINAL_HANDOFF.md` requires product-page upsells and cart cross-sells. Wear It With is not an acceptance criterion.
+- No production gift price, lookbook page, photograph, legal fact, WhatsApp number, or delivery price is specified. A blank gift price is not a band. Launch blockers B1–B5 in `RELEASE_CHECKLIST.md` remain.
+- `FEATURE_MATRIX.md` has no class yet for the five mandatory differentiators. The requirements define the behaviour. The matrix does not.

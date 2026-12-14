@@ -84,7 +84,7 @@ gj_check( '' === gj_config( 'business.phone', 'missing' ), 'Business phone must 
 gj_check( '' === gj_config( 'business.address', 'missing' ), 'Business address must stay empty until the business provides it.' );
 gj_check( '' === gj_config( 'whatsapp.number', 'missing' ), 'Theme WhatsApp number must stay empty. Fashion Store Checkout stores the live number.' );
 gj_check( '' === gj_whatsapp_number(), 'WhatsApp number must stay empty until Fashion Store Checkout stores one.' );
-gj_check( is_readable( $theme . '/modules/storefront/templates/front-page.php' ), 'Storefront front page is missing.' );
+gj_check( gj_file_is_readable( $theme . '/modules/storefront/templates/front-page.php' ), 'Storefront front page is missing.' );
 
 foreach ( array( 'catalog', 'checkout', 'whatsapp' ) as $gj_frozen_module ) {
 	$gj_frozen_source = file_get_contents( $theme . '/modules/' . $gj_frozen_module . '/module.php' );
@@ -124,8 +124,8 @@ foreach ( gj_module_registry() as $slug => $module ) {
 	gj_check( ! in_array( $module['priority'], $priorities, true ), 'Hook priority is duplicated for ' . $slug );
 	$priorities[] = $module['priority'];
 	$file = gj_module_path( $slug ) . '/module.php';
-	gj_check( is_readable( $file ), 'Missing module entry ' . $slug );
-	$source = is_readable( $file ) ? file_get_contents( $file ) : '';
+	gj_check( gj_file_is_readable( $file ), 'Missing module entry ' . $slug );
+	$source = gj_file_is_readable( $file ) ? file_get_contents( $file ) : '';
 	gj_check( false !== strpos( $source, 'function gj_' . $slug . '_register(' ), $slug . ' is missing its register function.' );
 }
 

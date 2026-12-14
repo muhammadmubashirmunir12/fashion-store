@@ -63,8 +63,16 @@ class FS_Accounts {
         $customer->set_shipping_state($customer->get_billing_state());
         $customer->set_shipping_country('PK');
         $customer->set_shipping_postcode('');
-        if (is_callable(array($customer, 'set_shipping_phone')) && is_callable(array($customer, 'get_billing_phone'))) {
-            $customer->set_shipping_phone($customer->get_billing_phone());
+        if (is_callable(array($customer, 'get_billing_phone'))) {
+            $phone = fs_normalize_pk_phone($customer->get_billing_phone());
+            if ('' !== $phone) {
+                if (is_callable(array($customer, 'set_billing_phone'))) {
+                    $customer->set_billing_phone($phone);
+                }
+                if (is_callable(array($customer, 'set_shipping_phone'))) {
+                    $customer->set_shipping_phone($phone);
+                }
+            }
         }
     }
 }

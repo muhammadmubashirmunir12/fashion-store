@@ -63,7 +63,9 @@ add_filter(
     2
 );
 add_filter('woocommerce_email_enabled_new_order', '__return_false');
+add_filter('woocommerce_email_enabled_cancelled_order', '__return_false');
 add_filter('woocommerce_email_enabled_customer_processing_order', '__return_false');
+add_filter('woocommerce_email_enabled_customer_cancelled_order', '__return_false');
 add_filter('woocommerce_email_enabled_customer_on_hold_order', '__return_false');
 add_filter('woocommerce_email_enabled_customer_reset_password', '__return_false');
 
@@ -329,12 +331,13 @@ if (! is_wp_error($user_a)) {
     $customer->set_billing_city('Karachi');
     $customer->set_billing_state('SD');
     $customer->set_billing_country('PK');
-    $customer->set_billing_phone('03001234567');
+    $customer->set_billing_phone('+92 300 1234567');
     $customer->set_billing_email('ayesha.fstest@example.com');
     FS_Accounts::save_delivery_address($customer, array());
     $customer->save();
     $saved = new WC_Customer((int) $user_a);
     fs_store_assert('Karachi' === $saved->get_shipping_city() && 'House 12 Street 4 Gulshan' === $saved->get_shipping_address_1(), 'the delivery address is saved on the customer');
+    fs_store_assert('03001234567' === $saved->get_billing_phone() && '03001234567' === $saved->get_shipping_phone(), 'the account stores the mobile as 03XXXXXXXXX');
 }
 
 $order = wc_create_order(array('customer_id' => is_wp_error($user_a) ? 0 : (int) $user_a));
@@ -345,7 +348,7 @@ if ($order instanceof WC_Order) {
             'first_name' => 'Ayesha',
             'last_name'  => 'Malik',
             'email'      => 'ayesha.fstest@example.com',
-            'phone'      => '03001234567',
+            'phone'      => '+92 300 1234567',
             'address_1'  => 'House 12 Street 4 Gulshan',
             'city'       => 'Karachi',
             'state'      => 'SD',
@@ -353,6 +356,7 @@ if ($order instanceof WC_Order) {
         ),
         'billing'
     );
+    FS_Checkout::prepare_order($order, array());
     $order->set_payment_method('cod');
     $order->set_payment_method_title('Cash on Delivery');
     $order->set_currency('PKR');
@@ -360,6 +364,7 @@ if ($order instanceof WC_Order) {
     $order->update_status('processing', 'Local store test', true);
     $created_orders[] = $order->get_id();
     fs_store_assert('cod' === $order->get_payment_method() && 'processing' === $order->get_status(), 'a cash on delivery order is stored');
+    fs_store_assert('03001234567' === $order->get_billing_phone(), 'the registered order stores the mobile as 03XXXXXXXXX');
     fs_store_assert((float) $order->get_total() > 0, 'the stored order has a total');
 
     if (! is_wp_error($user_b)) {
@@ -394,6 +399,130 @@ if ($order instanceof WC_Order) {
         )
     );
     fs_store_assert(! isset($summary['email']) && ! isset($summary['phone']) && ! isset($summary['address']), 'the tracking summary does not include personal data');
+
+    $note_text = '';
+    if (function_exists('wc_get_order_notes')) {
+        foreach (wc_get_order_notes(array('order_id' => $order->get_id())) as $note) {
+            $note_text .= is_object($note) && isset($note->content) ? (string) $note->content : '';
+        }
+    }
+    fs_store_assert(false === strpos($note_text, $order->get_order_key()), 'order notes do not copy the order key');
+
+    wp_set_current_user(is_wp_error($user_a) ? 0 : (int) $user_a);
+    ob_start();
+    FS_Checkout::confirmation_banner($order->get_id());
+    $owner_html = (string) ob_get_clean();
+    fs_store_assert(false !== strpos($owner_html, 'View this order'), 'the account owner gets the account order link');
+    fs_store_assert(false === strpos($owner_html, 'Track this order'), 'the account owner does not get the guest tracking link');
+    wp_set_current_user(0);
+}
+
+$stock_before = (int) wc_get_product($product->get_id())->get_stock_quantity();
+$guest        = wc_create_order(array('customer_id' => 0));
+if ($guest instanceof WC_Order) {
+    $guest->add_product(wc_get_product($product->get_id()), 1);
+    $guest->set_address(
+        array(
+            'first_name' => 'Ayesha',
+            'last_name'  => 'Malik',
+            'email'      => 'guest.fstest@example.com',
+            'phone'      => '+92 0300 1234567',
+            'address_1'  => 'House 12 Street 4 Gulshan',
+            'city'       => 'Karachi',
+            'state'      => 'SD',
+            'country'    => 'PK',
+        ),
+        'billing'
+    );
+    $guest->set_payment_method('cod');
+    $guest->set_payment_method_title('Cash on Delivery');
+    $guest->set_currency('PKR');
+    FS_Checkout::prepare_order($guest, array());
+    $guest->calculate_totals();
+    $guest->update_status('processing', 'Local store test', true);
+    $created_orders[] = $guest->get_id();
+    $guest            = wc_get_order($guest->get_id());
+    fs_store_assert($guest instanceof WC_Order && 0 === (int) $guest->get_user_id(), 'a guest cash on delivery order has no account');
+    fs_store_assert($guest instanceof WC_Order && 'cod' === $guest->get_payment_method(), 'the guest order uses cash on delivery');
+    fs_store_assert($guest instanceof WC_Order && '03001234567' === $guest->get_billing_phone() && '03001234567' === $guest->get_shipping_phone(), 'the guest mobile is stored as 03XXXXXXXXX');
+    $stock_held = (int) wc_get_product($product->get_id())->get_stock_quantity();
+    fs_store_assert($stock_held === ($stock_before - 1), 'a processing order reduces stock');
+
+    ob_start();
+    FS_Checkout::confirmation_banner($guest->get_id());
+    $guest_html = (string) ob_get_clean();
+    fs_store_assert(false !== strpos($guest_html, 'Track this order'), 'the guest thank-you page links to tracking');
+    preg_match_all('/href="([^"]*)"/', $guest_html, $hrefs);
+    $hrefs = isset($hrefs[1]) && is_array($hrefs[1]) ? $hrefs[1] : array();
+    $leaky = false;
+    foreach ($hrefs as $href) {
+        if (false !== strpos((string) $href, $guest->get_order_key()) || false !== strpos((string) $href, 'key=')) {
+            $leaky = true;
+        }
+    }
+    fs_store_assert(! $leaky, 'the tracking link does not carry the order key');
+
+    $token   = FS_Tracking::issue_grant($guest->get_id());
+    $payload = FS_Tracking::peek_grant($token);
+    fs_store_assert(isset($payload['order_id']) && (int) $payload['order_id'] === (int) $guest->get_id() && ! isset($payload['order_key']) && ! isset($payload['email']), 'the tracking grant stores the order id only');
+    fs_store_assert((int) $guest->get_id() === FS_Tracking::redeem_grant($token), 'the grant opens that guest order once');
+    fs_store_assert(0 === FS_Tracking::redeem_grant($token), 'the grant cannot be used twice');
+
+    $_GET['key']           = $guest->get_order_key();
+    $_GET['fs_order_key']  = $guest->get_order_key();
+    $_GET['fs_order_email'] = $guest->get_billing_email();
+    unset($_POST['fs_order_tracking_nonce'], $_COOKIE['fs_track_grant']);
+    $query_html = FS_Tracking::shortcode();
+    fs_store_assert(false === strpos($query_html, 'fs-tracking-result') && false === strpos($query_html, $guest->get_order_key()), 'a query string cannot authorize tracking');
+    unset($_GET['key'], $_GET['fs_order_key'], $_GET['fs_order_email']);
+
+    $_POST['fs_order_tracking_nonce'] = wp_create_nonce('fs_order_tracking');
+    $_POST['fs_company_website']      = '';
+    $_POST['fs_order_number']         = $guest->get_order_number();
+    $_POST['fs_order_email']          = 'other.fstest@example.com';
+    $_POST['fs_order_key']            = $guest->get_order_key();
+    $wrong_html = FS_Tracking::shortcode();
+    fs_store_assert(false !== strpos($wrong_html, 'Those details do not match an order.'), 'the wrong email is rejected');
+    $_POST['fs_order_email'] = $guest->get_billing_email();
+    $_POST['fs_order_key']   = $guest->get_order_key();
+    $match_html = FS_Tracking::shortcode();
+    fs_store_assert(false !== strpos($match_html, 'fs-tracking-result') && false === strpos($match_html, $guest->get_billing_email()) && false === strpos($match_html, $guest->get_billing_phone()), 'the matching secrets show status without the email or mobile');
+
+    ob_start();
+    FS_WhatsApp::thankyou_button($guest->get_id());
+    $hidden_wa = (string) ob_get_clean();
+    fs_store_assert(false === strpos($hidden_wa, 'wa.me'), 'an empty business number hides the WhatsApp button');
+
+    $wa_settings = FS_Checkout_Plugin::settings();
+    $wa_settings['whatsapp_enabled']  = 'yes';
+    $wa_settings['whatsapp_thankyou'] = 'yes';
+    $wa_settings['whatsapp_number']   = '923211234567';
+    update_option('fs_checkout_settings', fs_checkout_sanitize_settings($wa_settings));
+    ob_start();
+    FS_WhatsApp::thankyou_button($guest->get_id());
+    $wa_html = (string) ob_get_clean();
+    fs_store_assert(false !== strpos($wa_html, 'https://wa.me/923211234567'), 'WhatsApp uses fs_checkout_settings.whatsapp_number');
+    fs_store_assert(false === strpos($wa_html, $guest->get_order_key()) && false === strpos($wa_html, $guest->get_billing_email()) && false === strpos($wa_html, '03001234567'), 'the WhatsApp link does not include the order key, email, or mobile');
+    $wa_settings['whatsapp_number'] = '';
+    update_option('fs_checkout_settings', fs_checkout_sanitize_settings($wa_settings));
+
+    $guest->update_status('cancelled');
+    $guest = wc_get_order($guest->get_id());
+    $stock_after = (int) wc_get_product($product->get_id())->get_stock_quantity();
+    fs_store_assert($guest instanceof WC_Order && 'cancelled' === $guest->get_status(), 'the guest order can be cancelled');
+    fs_store_assert($stock_after === $stock_before, 'cancellation restores the stock');
+    $cancelled = fs_tracking_public_summary(
+        array(
+            'number'  => $guest->get_order_number(),
+            'status'  => wc_get_order_status_name($guest->get_status()),
+            'date'    => 'test',
+            'total'   => 'Rs 1',
+            'payment' => 'Cash on Delivery',
+            'email'   => $guest->get_billing_email(),
+            'items'   => array(),
+        )
+    );
+    fs_store_assert(false !== stripos((string) $cancelled['status'], 'cancel'), 'tracking can show a cancelled order');
 }
 
 $statuses = FS_Accounts::reorder_statuses(array('completed'));
@@ -436,6 +565,38 @@ fs_store_assert(! in_array('bacs', $gateway_ids, true) && in_array('cod', $gatew
 $tracking_id = (int) get_option('fs_checkout_tracking_page_id');
 fs_store_assert($tracking_id > 0 && false !== strpos((string) get_post_field('post_content', $tracking_id), '[fs_order_tracking]'), 'guest tracking page exists');
 
+$fixture_settings = FS_Checkout_Plugin::settings();
+$fixture_settings['whatsapp_number'] = '923001112233';
+update_option('fs_checkout_settings', fs_checkout_sanitize_settings($fixture_settings));
+$cleared = FS_Checkout_Plugin::settings();
+$raw_cleared = get_option('fs_checkout_settings', array());
+fs_store_assert('' === $cleared['whatsapp_number'], 'reading settings drops the known WhatsApp test fixture');
+fs_store_assert(is_array($raw_cleared) && isset($raw_cleared['whatsapp_number']) && '' === $raw_cleared['whatsapp_number'], 'the known WhatsApp test fixture is removed from storage');
+$kept_settings = FS_Checkout_Plugin::settings();
+$kept_settings['whatsapp_number'] = '923009876543';
+update_option('fs_checkout_settings', fs_checkout_sanitize_settings($kept_settings));
+$kept = FS_Checkout_Plugin::settings();
+fs_store_assert('923009876543' === $kept['whatsapp_number'], 'a business number that is not the test fixture is kept');
+$kept['whatsapp_number'] = '';
+update_option('fs_checkout_settings', fs_checkout_sanitize_settings($kept));
+
+$_POST['fs_order_tracking_nonce'] = wp_create_nonce('fs_order_tracking');
+$_POST['fs_company_website']      = '';
+$_POST['fs_order_number']         = '999999';
+$_POST['fs_order_email']          = 'rate.fstest@example.com';
+$_POST['fs_order_key']            = 'wc_order_ratekey1';
+$limit_settings = FS_Checkout_Plugin::settings();
+$limit_settings['rate_limit'] = 3;
+update_option('fs_checkout_settings', fs_checkout_sanitize_settings($limit_settings));
+$limited = false;
+for ($attempt = 0; $attempt < 4; $attempt++) {
+    $attempt_html = FS_Tracking::shortcode();
+    if (false !== strpos($attempt_html, 'Too many attempts')) {
+        $limited = true;
+    }
+}
+fs_store_assert($limited, 'tracking attempts are rate limited');
+
 foreach ($created_orders as $order_id) {
     $stored = wc_get_order($order_id);
     if ($stored instanceof WC_Order) {
@@ -450,6 +611,9 @@ foreach ($created_products as $product_id) {
 }
 foreach ($created_users as $user_id) {
     wp_delete_user($user_id);
+}
+if (is_array($previous_settings) && isset($previous_settings['whatsapp_number']) && fs_is_demo_whatsapp_number($previous_settings['whatsapp_number'])) {
+    $previous_settings['whatsapp_number'] = '';
 }
 update_option('fs_checkout_settings', $previous_settings);
 update_option('woocommerce_bacs_settings', $previous_bacs);
