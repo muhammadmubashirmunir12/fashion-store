@@ -16,12 +16,18 @@
 | Local performance | At 360px and 390px, home and product LCP ranged from 400 to 924 ms, CLS was 0, and the scripted interaction measured 24 ms. These are loopback lab samples. |
 | Regression and environment | 22 browser checks plus the separate pre-publish check passed. The WooCommerce runtime suite passed 66 assertions, including shipping, coupons, stock restoration, and order access. Repository checks passed on PHP 8.3 and 8.4, with 99 PHP files linted. The isolated MariaDB dump and restore returned the expected fixture row. |
 
+## Additional local launch checks
+
+On 15 December 2026, 12 further browser checks passed. These covered parent and variation SKU search, Quick Preview, feature switches, wishlist and recently viewed, draft and published terms behavior, gallery display, desktop landmarks, disabled telemetry, and sampled text contrast. Local courier tracking saved under the shop-manager role and rendered on the customer order view. A separate restore of the disposable QA database matched the source row counts for posts, options, and WooCommerce orders.
+
+CF6 is open. The standard owner description prints once, and the blank description and SEO-plugin suppression checks passed. The implementation and operations tests omit social description tags, while the acceptance catalogue requires a matching Open Graph description. The owner needs to choose the intended rule and blank fallback. CF1, CF2, CF3, and CF5 still lack approved acceptance criteria.
+
 ## Open before public launch
 
 - [ ] **Owner and catalogue.** Confirm the legal and contact details, WhatsApp number, approved shipping zones and charges, and policy copy. Load the real catalogue and merchandising content. Confirm that demonstration items and test orders are excluded from the public store.
 - [ ] **Hosted acceptance.** On the chosen host, verify HTTPS and redirects, permissions, disabled file editing and debug display, and the shop-manager role. Smoke-test product, cart, checkout, enabled payment methods, and tracking with the approved settings. Verify courier updates and the customer-facing display. Run the rollback and backup review with the owner.
 - [ ] **Email.** Configure SMTP and verify actual receipt of admin and customer order emails and a customer password reset (NTF-01, NTF-02, NTF-04).
-- [ ] **Outstanding acceptance.** Verify off-switch behavior in the deployed configuration and complete the screen-reader and manual contrast review for elements axe could not assess. Recheck performance on the hosted storefront with real media. Resolve the undefined CF1, CF2, CF3, and CF5 criteria and the CF6 fallback with the owner before signing them off. The local browser pass did not cover every integrated row in `TEST_PLAN.md`.
+- [ ] **Outstanding acceptance.** Confirm feature switches again with production settings. Complete the screen-reader walkthrough, remaining manual contrast review, mapped variation image check, and signed-in browser checkout. Recheck performance on the hosted storefront with real media. Resolve the undefined CF1, CF2, CF3, and CF5 criteria and the CF6 fallback with the owner before signing them off. The local browser pass did not cover every integrated row in `TEST_PLAN.md`.
 - [ ] **Package and approvals.** The November 28 archives are stale. After independent acceptance approval, build and verify fresh production archives and checksums, including the operations plugin. Obtain project director and store owner approval before public upload.
 
 ## 8 December QA history
