@@ -6,6 +6,14 @@ A fashion storefront built on WordPress, WooCommerce, and an Astra child theme, 
 
 Screenshots from the local QA build using demo products and delivery rates.
 
+### 25-second demo
+
+Browse the shop, add a demo product to the cart, and review Lahore delivery and Cash on Delivery at checkout. The recording stops before order submission.
+
+[![Animated preview of the homepage, shop, cart, and checkout](docs/demo/store-demo.gif)](docs/demo/store-demo.mp4)
+
+[Open the full demo (MP4)](docs/demo/store-demo.mp4)
+
 ### Storefront
 
 ![Garments & Jewellery homepage with navigation and collection links](docs/screenshots/storefront.png)
