@@ -129,9 +129,9 @@ update_option('woocommerce_default_country', 'PK');
 update_option('woocommerce_calc_taxes', 'no');
 
 $settings = FS_Checkout_Plugin::settings();
-foreach ($settings['zones'] as $index => $zone) {
-    $settings['zones'][ $index ]['cost'] = (isset($zone['label']) && 'Karachi' === $zone['label']) ? '250' : '';
-}
+$settings['zones'] = array(
+    array('label' => 'Karachi', 'cities' => 'Karachi', 'states' => '', 'cost' => '250', 'fallback' => 'no'),
+);
 $settings['free_shipping_threshold'] = '';
 $settings['shipping_info']           = 'Test delivery note for served cities only.';
 $settings['cod_enabled']             = 'yes';
