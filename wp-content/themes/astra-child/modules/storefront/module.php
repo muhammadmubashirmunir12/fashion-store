@@ -37,6 +37,8 @@ function gj_storefront_register() {
 	add_filter( 'body_class', 'gj_storefront_body_class', $priority );
 	add_filter( 'woocommerce_post_class', 'gj_storefront_product_class', $priority );
 	add_filter( 'woocommerce_product_loop_start', 'gj_storefront_loop_start', $priority );
+	add_filter( 'woocommerce_loop_add_to_cart_args', 'gj_storefront_cart_description_args', $priority );
+	add_filter( 'woocommerce_loop_add_to_cart_link', 'gj_storefront_cart_description_html', $priority, 3 );
 	add_filter( 'woocommerce_get_query_vars', 'gj_storefront_query_vars', $priority );
 	add_filter( 'woocommerce_account_menu_items', 'gj_storefront_account_menu', $priority );
 	add_filter( 'woocommerce_add_to_cart_fragments', 'gj_storefront_cart_fragment', $priority );

@@ -1217,3 +1217,14 @@ html:has(body.gj-store) {
 		grid-area: nav;
 	}
 }
+
+.gj-store .woocommerce ul.products li.product .ast-woo-product-category,
+.gj-store.woocommerce ul.products li.product .ast-woo-product-category {
+	color: var(--gj-color-muted);
+	opacity: 1;
+}
+
+.gj-store .woocommerce-breadcrumb a {
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
+}

@@ -8,6 +8,48 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
+ * Give each rendered cart link its own description when a product repeats.
+ *
+ * @param array $args WooCommerce loop link arguments.
+ * @return array
+ */
+function gj_storefront_cart_description_args( $args ) {
+	if ( ! isset( $args['aria-describedby_text'] ) ) {
+		return $args;
+	}
+
+	$text = $args['aria-describedby_text'];
+	unset( $args['aria-describedby_text'] );
+	if ( '' === $text ) {
+		return $args;
+	}
+
+	$id = wp_unique_id( 'gj-cart-description-' );
+	$references = isset( $args['attributes']['aria-describedby'] ) ? $args['attributes']['aria-describedby'] : '';
+	$args['attributes']['aria-describedby'] = trim( $references . ' ' . $id );
+	$args['gj_cart_description'] = array( 'id' => $id, 'text' => $text );
+
+	return $args;
+}
+
+/**
+ * Print the description after WooCommerce's own link.
+ *
+ * @param string     $link WooCommerce link HTML.
+ * @param WC_Product $product Product for this card.
+ * @param array      $args WooCommerce loop link arguments.
+ * @return string
+ */
+function gj_storefront_cart_description_html( $link, $product, $args ) {
+	if ( ! isset( $args['gj_cart_description'] ) ) {
+		return $link;
+	}
+
+	$description = $args['gj_cart_description'];
+	return $link . '<span id="' . esc_attr( $description['id'] ) . '" class="screen-reader-text">' . esc_html( $description['text'] ) . '</span>';
+}
+
+/**
  * Product ids saved on the logged-in customer.
  *
  * @return int[]

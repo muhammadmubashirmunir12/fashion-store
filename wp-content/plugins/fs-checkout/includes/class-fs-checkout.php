@@ -27,6 +27,7 @@ class FS_Checkout {
         add_filter('option_woocommerce_cod_settings', array(__CLASS__, 'filter_cod_settings'));
         add_filter('woocommerce_available_payment_gateways', array(__CLASS__, 'payment_gateways'));
         add_filter('woocommerce_checkout_fields', array(__CLASS__, 'checkout_fields'));
+        add_filter('woocommerce_checkout_coupon_message', array(__CLASS__, 'coupon_link_name'));
         add_filter('woocommerce_get_country_locale', array(__CLASS__, 'pakistan_locale'));
         add_filter('default_checkout_billing_country', array(__CLASS__, 'default_country'));
         add_filter('default_checkout_shipping_country', array(__CLASS__, 'default_country'));
@@ -50,6 +51,20 @@ class FS_Checkout {
         add_filter('body_class', array(__CLASS__, 'body_class'));
         add_action('send_headers', array(__CLASS__, 'confirmation_headers'));
         add_filter('wp_robots', array(__CLASS__, 'confirmation_robots'));
+    }
+
+    /**
+     * Let the visible coupon link text provide its accessible name.
+     *
+     * @param string $message WooCommerce coupon notice.
+     * @return string
+     */
+    public static function coupon_link_name($message) {
+        $html = new WP_HTML_Tag_Processor($message);
+        if ($html->next_tag(array('tag_name' => 'A', 'class_name' => 'showcoupon'))) {
+            $html->remove_attribute('aria-label');
+        }
+        return $html->get_updated_html();
     }
 
     /**
@@ -606,7 +621,7 @@ class FS_Checkout {
         }
         wp_enqueue_style('fs-checkout', FS_CHECKOUT_URL . 'assets/css/checkout.css', array(), FS_CHECKOUT_VERSION);
         if ($checkout) {
-            wp_enqueue_script('fs-checkout', FS_CHECKOUT_URL . 'assets/js/checkout.js', array(), FS_CHECKOUT_VERSION, true);
+            wp_enqueue_script('fs-checkout', FS_CHECKOUT_URL . 'assets/js/checkout.js', array('jquery'), FS_CHECKOUT_VERSION, true);
         }
     }
 

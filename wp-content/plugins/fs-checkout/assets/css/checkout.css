@@ -18,6 +18,15 @@
     font-size: 0.95rem;
 }
 
+.fs-checkout .woocommerce a.woocommerce-privacy-policy-link {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
+.fs-checkout #billing_state_field .select2-selection__placeholder {
+    color: var(--gj-color-muted, #595959);
+}
+
 .fs-shipping-info {
     border: 1px solid var(--gj-color-line, #d9d9d9);
     padding: 0.8rem 1rem;
