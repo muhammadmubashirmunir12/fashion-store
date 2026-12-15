@@ -1,15 +1,36 @@
 # Release checklist — garments and jewellery store
 
-**Owner:** release QA  
-**Reviewed:** 8 December 2026  
-**Target host:** InfinityFree free hosting  
-**Public deploy:** not done, and not authorised.
+- **Owner:** release QA
+- **Reviewed:** 15 December 2026
+- **Target host:** InfinityFree free hosting
+- **Tested Phase 5 source:** `80dda3515685254c07b85f5803106b2e1a9436f6`
+- **Decision:** NO-GO for public launch. Local Phase 5 QA passed. Production configuration, verification, packaging, and approvals remain open.
 
-Status words are defined in `TEST_PLAN.md`. A row is PASS only when that check was executed and the expected result was observed.
+## Passed in the isolated Phase 5 store
 
-## Recommendation
+| Check | Evidence |
+| --- | --- |
+| Merchandising | Complete the Look showed native upsells and cart cross-sells. Occasion and Colour returned the assigned product and hid unused terms. The unpublished lookbook stayed hidden, then linked the two published products after publication. Gifting hid the blank band, filtered to the saved band, and kept the native grouped set visible. |
+| Mobile and guest checkout | At 360px and 390px the menu measured 44×44, Escape restored focus, there was no horizontal overflow, and cart quantity persisted through reload. At 360px a missing phone was rejected, then a valid guest COD order for PKR 3,250 confirmed, including PKR 250 fixture shipping. Those amounts are test data. |
+| Accessibility | The final axe scans found zero violations on the tested home, product, settled cart, and mobile checkout pages. Keyboard navigation, reduced motion, and fixture image alt text passed. Fixes covered contrast, link styling, duplicate card description IDs, and checkout labels. |
+| Local performance | At 360px and 390px, home and product LCP ranged from 400 to 924 ms, CLS was 0, and the scripted interaction measured 24 ms. These are loopback lab samples. |
+| Regression and environment | 22 browser checks plus the separate pre-publish check passed. The WooCommerce runtime suite passed 66 assertions, including shipping, coupons, stock restoration, and order access. Repository checks passed on PHP 8.3 and 8.4, with 99 PHP files linted. The isolated MariaDB dump and restore returned the expected fixture row. |
 
-### NO-GO
+## Open before public launch
+
+- [ ] **Owner and catalogue.** Confirm the legal and contact details, WhatsApp number, approved shipping zones and charges, and policy copy. Load the real catalogue and merchandising content. Confirm that demonstration items and test orders are excluded from the public store.
+- [ ] **Hosted acceptance.** On the chosen host, verify HTTPS and redirects, permissions, disabled file editing and debug display, and the shop-manager role. Smoke-test product, cart, checkout, enabled payment methods, and tracking with the approved settings. Verify courier updates and the customer-facing display. Run the rollback and backup review with the owner.
+- [ ] **Email.** Configure SMTP and verify actual receipt of admin and customer order emails and a customer password reset (NTF-01, NTF-02, NTF-04).
+- [ ] **Outstanding acceptance.** Verify off-switch behavior in the deployed configuration and complete the screen-reader and manual contrast review for elements axe could not assess. Recheck performance on the hosted storefront with real media. Resolve the undefined CF1, CF2, CF3, and CF5 criteria and the CF6 fallback with the owner before signing them off. The local browser pass did not cover every integrated row in `TEST_PLAN.md`.
+- [ ] **Package and approvals.** The November 28 archives are stale. After independent acceptance approval, build and verify fresh production archives and checksums, including the operations plugin. Obtain project director and store owner approval before public upload.
+
+## 8 December QA history
+
+The following entries describe the earlier QA pass. Use the current sections above for launch status.
+
+### Recommendation
+
+#### NO-GO
 
 The shop is not ready for a public launch.
 
@@ -17,7 +38,7 @@ This pass did not place an order, did not restore either demonstration database,
 
 Laboratory timings below are not field performance. LCP was not exposed by the browser sample, and INP was not measured.
 
-## 1. What passed
+### 1. What passed
 
 | Item | Evidence |
 | --- | --- |
@@ -38,7 +59,7 @@ Laboratory timings below are not field performance. LCP was not exposed by the b
 | File caps | HTML, PHP, and JS files walked in the theme and both plugins were under 1 MB. |
 | Demonstration label | The ring page says "DEMONSTRATION DATA. Not a real listing." |
 
-## 2. Launch blockers
+### 2. Launch blockers
 
 These are unmet requirements. They are not all code defects.
 
@@ -51,7 +72,7 @@ These are unmet requirements. They are not all code defects.
 | B5 | P0 | release | No InfinityFree hostname was tested. HTTPS, file permissions, `DISALLOW_FILE_EDIT`, and a real shop-manager account were not observed. |
 | B6 | P0 | catalog | The SQLite demonstration store publishes sample products, including a ring whose additional information says "Sterling Silver". That catalogue must not be the public catalogue. |
 
-## 3. Defects
+### 3. Defects
 
 | ID | Severity | Owner | Evidence |
 | --- | --- | --- | --- |
@@ -60,7 +81,7 @@ These are unmet requirements. They are not all code defects.
 | D-PKG-01 | P1 | architect, when a package is requested | `dist/astra-child.zip` (22551 bytes), `dist/fashion-store-catalogue.zip` (29146 bytes), and `dist/fs-checkout.zip` (28228 bytes) were last written on 28 November 2026. They contain 25, 19, and 19 entries. They do not contain the tracking class or the wishlist class. They must not be uploaded. This pass did not build replacements. |
 | D-PAY-01 | P2 | checkout | `payment_gateways()` removes bank transfer unless `fs_bacs_is_configured` is true, and pure tests keep that path off by default. The same function does not remove every other WooCommerce gateway. Checkout was not submitted, so this was not seen in the browser. |
 
-## 4. Not executed
+### 4. Not executed
 
 | Item | Why it is not a PASS |
 | --- | --- |
@@ -76,7 +97,7 @@ These are unmet requirements. They are not all code defects.
 | `http://127.0.0.1:8081` | A request during this pass timed out while other local work was running. It was not retried against the order table. |
 | Hosted HTTPS, permissions, XML-RPC, debug display | No public host. |
 
-## 5. Performance
+### 5. Performance
 
 Controlled local sample, embedded browser, viewport 520× the window height, `http://127.0.0.1:8080/`, one navigation:
 
@@ -94,7 +115,7 @@ CLS in this single sample is within the suggested laboratory bound. The paint ti
 
 Custom theme and checkout assets on disk were about 22 KB in the static walk. That is not the transferred size of a WordPress page, which also includes Astra and WooCommerce.
 
-## 6. Host and data
+### 6. Host and data
 
 | Check | Result |
 | --- | --- |
@@ -104,7 +125,7 @@ Custom theme and checkout assets on disk were about 22 KB in the static walk. Th
 | Disabled host functions | No `exec`, `shell_exec`, `passthru`, `proc_open`, or `system` call in the theme or plugin runtime files. `tools/check-theme.php` uses `exec` for `php -l` and is not one of the three upload trees. |
 | Free-host budget | 18 requests on the sampled homepage. The host counts each request toward 50,000 hits a day. One shopper loading that page does not exhaust the cap. Product images added later will. |
 
-## 7. Rollback
+### 7. Rollback
 
 Do this only after the director and the owner approve a deploy. Do not point it at the local demonstration databases.
 
@@ -117,7 +138,7 @@ Do this only after the director and the owner approve a deploy. Do not point it 
 
 SMTP, when the owner is ready, is an external account on port 587 with STARTTLS. It is not part of this repository. Until a real lost-password message and a real new-order message arrive, NTF-01, NTF-02, and NTF-04 stay open, and the owner checks WooCommerce → Orders on a schedule.
 
-## 8. Approval
+### 8. Approval
 
 | Role | Decision | Date | Notes |
 | --- | --- | --- | --- |
@@ -125,7 +146,7 @@ SMTP, when the owner is ready, is an external account on port 587 with STARTTLS.
 | Project director | Pending | | Required before any public upload. |
 | Store owner | Pending | | Required before any public upload. |
 
-## 9. Final acceptance readiness
+### 9. Final acceptance readiness
 
 Prepared on 8 December 2026. No new release SHA was supplied, so this section does not replace the NO-GO above and does not mark a feature functional.
 
