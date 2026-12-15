@@ -22,12 +22,22 @@ On 15 December 2026, 12 further browser checks passed. These covered parent and 
 
 CF6 is open. The standard owner description prints once, and the blank description and SEO-plugin suppression checks passed. The implementation and operations tests omit social description tags, while the acceptance catalogue requires a matching Open Graph description. The owner needs to choose the intended rule and blank fallback. CF1, CF2, CF3, and CF5 still lack approved acceptance criteria.
 
+## Remaining local walkthroughs
+
+All three checks passed on the isolated Phase 5 store after the checkout locale fix at 1b36e57.
+
+| Check | Evidence |
+| --- | --- |
+| Screen reader | NVDA 2026.3.2 with Edge announced the skip link, shop search, size selector, out-of-stock alert, cart quantity button, checkout form, province selector, and Place order. The first pass announced phone as optional and required. After the locale fix, NVDA announced “Mobile number” as required, with no optional label. |
+| Mapped variation images | Small, Large, and Small again each loaded the corresponding image and alternative text. Clear restored the parent image. The Large fixture remained out of stock and could not be added. |
+| Signed-in checkout | A signed-in fixture customer placed a COD order for PKR 1,750 including PKR 250 delivery. The buyer could open it from My Account. A second signed-in customer was denied access through the direct order view. Fixture mail was intercepted. |
+
 ## Open before public launch
 
 - [ ] **Owner and catalogue.** Confirm the legal and contact details, WhatsApp number, approved shipping zones and charges, and policy copy. Load the real catalogue and merchandising content. Confirm that demonstration items and test orders are excluded from the public store.
 - [ ] **Hosted acceptance.** On the chosen host, verify HTTPS and redirects, permissions, disabled file editing and debug display, and the shop-manager role. Smoke-test product, cart, checkout, enabled payment methods, and tracking with the approved settings. Verify courier updates and the customer-facing display. Run the rollback and backup review with the owner.
 - [ ] **Email.** Configure SMTP and verify actual receipt of admin and customer order emails and a customer password reset (NTF-01, NTF-02, NTF-04).
-- [ ] **Outstanding acceptance.** Confirm feature switches again with production settings. Complete the screen-reader walkthrough, remaining manual contrast review, mapped variation image check, and signed-in browser checkout. Recheck performance on the hosted storefront with real media. Resolve the undefined CF1, CF2, CF3, and CF5 criteria and the CF6 fallback with the owner before signing them off. The local browser pass did not cover every integrated row in `TEST_PLAN.md`.
+- [ ] **Outstanding acceptance.** Confirm feature switches again with production settings. Complete manual contrast review for elements the automated scan could not assess. Recheck performance on the hosted storefront with real media. Resolve the undefined CF1, CF2, CF3, and CF5 criteria and the CF6 fallback with the owner before signing them off. The local browser pass did not cover every integrated row in `TEST_PLAN.md`.
 - [ ] **Package and approvals.** The November 28 archives are stale. After independent acceptance approval, build and verify fresh production archives and checksums, including the operations plugin. Obtain project director and store owner approval before public upload.
 
 ## 8 December QA history
