@@ -167,6 +167,8 @@ class FS_Checkout {
         $locale['PK']['state']['required']    = false;
         $locale['PK']['state']['label']       = __('Province', 'fs-checkout');
         $locale['PK']['city']['required']     = true;
+        $locale['PK']['phone']['required']    = true;
+        $locale['PK']['phone']['label']       = __('Mobile number', 'fs-checkout');
         return $locale;
     }
 
