@@ -1,6 +1,22 @@
 # Garments & Jewellery
 
-Astra child theme and agent contracts for a WooCommerce shop. WordPress, Astra, and WooCommerce stay on the host.
+A fashion storefront built on WordPress, WooCommerce, and an Astra child theme, with custom catalogue, checkout, and store operations plugins.
+
+## Store preview
+
+Screenshots from the local QA build using demo products and delivery rates.
+
+### Storefront
+
+![Garments & Jewellery homepage with navigation and collection links](docs/screenshots/storefront.png)
+
+### Checkout
+
+![Guest checkout with billing fields, a Lahore delivery charge, and Cash on Delivery](docs/screenshots/checkout.png)
+
+## Project documentation
+
+See the [release checklist](RELEASE_CHECKLIST.md) for browser, accessibility, and checkout verification.
 
 Shared brand config, the module loader, the homepage, and content pages live in `wp-content/themes/astra-child/`. Catalogue work is in `wp-content/plugins/fashion-store-catalogue/`. Checkout and WhatsApp work are in `wp-content/plugins/fs-checkout/`. Ownership rules are in `AGENTS.md`. Do not start a second copy of those features.
 
